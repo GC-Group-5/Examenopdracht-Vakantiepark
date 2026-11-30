@@ -2,8 +2,11 @@
 @page "/mijn-boeking/{Token}"
 @using Vakantiepark.Shared.DTOs.Booking
 @using Vakantiepark.UI.Application.Extensions
+@implements IDisposable
 @inject IBookingService BookingService
 @inject IAuthService AuthService
+@inject OfflineStorage OfflineStorage
+@inject ConnectionState ConnectionState
 
 <PageTitle>Mijn boeking | Vakantiepark D'r op Uut</PageTitle>
 
@@ -56,6 +59,11 @@
         }
         else
         {
+            @if (savedAt is not null)
+            {
+                <div class="alert alert-warning" role="status">Offline, laatst bijgewerkt op @savedAt.Value.ToLocalTime().ToString(DateFormats.DateAndTime).</div>
+            }
+
             <div class="p-4 p-md-5 border rounded-4 bg-white shadow-sm">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
                     <h2 class="h4 mb-0">Je boeking</h2>
@@ -90,7 +98,11 @@
 
                     @if (mode == Mode.None)
                     {
-                        @if (!booking.CanChange)
+                        @if (IsOffline)
+                        {
+                            <p class="text-muted-du">Je bent offline. Wijzigen en annuleren kan weer zodra je verbinding hebt.</p>
+                        }
+                        else if (!booking.CanChange)
                         {
                             <p class="text-muted-du">
                                 Wil je iets wijzigen? Dat kan nu alleen via de receptie:
@@ -101,11 +113,11 @@
                         <div class="d-flex flex-wrap gap-3">
                             @if (booking.CanChange)
                             {
-                                <button type="button" class="btn btn-du" @onclick="StartChange">Boeking wijzigen</button>
+                                <button type="button" class="btn btn-du" @onclick="StartChange" disabled="@IsOffline">Boeking wijzigen</button>
                             }
                             @if (booking.CanCancel)
                             {
-                                <button type="button" class="btn btn-outline-danger" @onclick="ShowCancellationQuoteAsync" disabled="@isBusy">Boeking annuleren</button>
+                                <button type="button" class="btn btn-outline-danger" @onclick="ShowCancellationQuoteAsync" disabled="@(isBusy || IsOffline)">Boeking annuleren</button>
                             }
                         </div>
                     }
@@ -222,9 +234,19 @@
     private string? successMessage;
     private bool isBusy;
 
+    // US-21: set when the page shows the booking as it was last loaded on this phone.
+    private DateTime? savedAt;
+
     private string StatusClass => BookingStatusBadge.CssClass(booking?.Status);
 
+    // Changing and cancelling need the server, so they wait until the connection is back.
+    private bool IsOffline => !ConnectionState.IsOnline || savedAt is not null;
+
     private const string LoadFailedMessage = "Je boeking kon niet worden opgehaald. Probeer het opnieuw.";
+    private const string OfflineKey = "mijn-boeking";
+
+    protected override void OnInitialized()
+        => ConnectionState.Changed += OnConnectionChanged;
 
     // Via the link from the email, or for a guest who is already logged in.
     protected override async Task OnParametersSetAsync()
@@ -268,11 +290,49 @@
         isSearching = false;
     }
 
+    // Only the logged-in guest's own booking is kept on the phone, and only shown when the server cannot be
+    // reached: when the server answers with an error (such as a stay that has ended) no old booking is shown.
     private async Task LoadMineAsync()
     {
         ApiResponse<MyBookingResponse> response = await BookingService.GetMineAsync();
+        SavedValue<MyBookingResponse>? saved = response.Succeeded || ConnectionState.IsOnline
+            ? null
+            : await OfflineStorage.GetAsync<MyBookingResponse>(OfflineKey);
+
+        if (saved is not null)
+        {
+            booking = saved.Value;
+            errorMessage = null;
+            savedAt = saved.SavedAt;
+            isLoggedInAsGuest = true;
+            return;
+        }
+
+        savedAt = null;
         Show(response);
         isLoggedInAsGuest = response.Succeeded;
+        await KeepForOfflineAsync();
+    }
+
+    // The stored copy is always what the guest last saw, also right after a change or cancellation.
+    private async Task KeepForOfflineAsync()
+    {
+        if (isLoggedInAsGuest && booking is not null)
+            await OfflineStorage.SaveAsync(OfflineKey, booking);
+    }
+
+    // Back online: fetch the booking again. Going offline closes an open change or cancellation.
+    private void OnConnectionChanged()
+    {
+        InvokeAsync(async () =>
+        {
+            if (ConnectionState.IsOnline && isLoggedInAsGuest)
+                await LoadMineAsync();
+            else
+                CloseAction();
+
+            StateHasChanged();
+        });
     }
 
     private void Show(ApiResponse<MyBookingResponse> response)
@@ -284,6 +344,8 @@
     private async Task LogoutAsync()
     {
         await AuthService.LogoutAsync();
+        await OfflineStorage.RemoveAsync(OfflineKey);
+        savedAt = null;
         booking = null;
         isLoggedInAsGuest = false;
         request.BookingNumber = string.Empty;
@@ -334,6 +396,7 @@
         if (response.Succeeded && response.Value is not null)
         {
             booking = response.Value;
+            await KeepForOfflineAsync();
             CloseAction();
             successMessage = "Je boeking is geannuleerd. Je ontvangt een bevestiging per e-mail.";
         }
@@ -413,6 +476,7 @@
         if (response.Succeeded && response.Value is not null)
         {
             booking = response.Value;
+            await KeepForOfflineAsync();
             CloseAction();
             successMessage = "Je boeking is gewijzigd. Je ontvangt een bevestiging per e-mail.";
         }
@@ -424,4 +488,7 @@
 
         isBusy = false;
     }
+
+    public void Dispose()
+        => ConnectionState.Changed -= OnConnectionChanged;
 }

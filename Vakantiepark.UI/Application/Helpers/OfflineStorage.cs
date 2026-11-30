@@ -27,5 +27,8 @@ namespace Vakantiepark.UI.Application.Helpers
             string? json = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", KeyPrefix + key);
             return json is null ? null : JsonSerializer.Deserialize<SavedValue<T>>(json);
         }
+
+        public async Task RemoveAsync(string key)
+            => await JSRuntime.InvokeVoidAsync("localStorage.removeItem", KeyPrefix + key);
     }
 }
