@@ -11,6 +11,9 @@ namespace Vakantiepark.Application.Validations.Park
             if (request.DepartureTime >= request.ArrivalTime)
                 throw new ArgumentException("De vertrektijd moet vóór de aankomsttijd liggen.");
 
+            if (request.HighSeasonMaximumNights < request.HighSeasonMinimumNights)
+                throw new ArgumentException("Het maximum verblijf in het hoogseizoen mag niet kleiner zijn dan het minimum.");
+
             if (request.NoRefundDaysBeforeArrival > request.FreeCancellationDaysBeforeArrival)
                 throw new ArgumentException("Het aantal dagen zonder terugbetaling mag niet groter zijn dan het aantal dagen voor gratis annuleren.");
         }

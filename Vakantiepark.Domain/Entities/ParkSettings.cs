@@ -10,6 +10,11 @@ namespace Vakantiepark.Domain.Entities
         public TimeOnly ArrivalTime { get; set; }
         public TimeOnly DepartureTime { get; set; }
         public int HighSeasonMinimumNights { get; set; }
+
+        // Longest stay (US-52): HighSeasonMaximumNights when a night falls in a high season, otherwise MaximumNights.
+        public int HighSeasonMaximumNights { get; set; }
+        public int MaximumNights { get; set; }
+
         public decimal PetCleaningFee { get; set; }
         public decimal SecurityDeposit { get; set; }
 

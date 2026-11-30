@@ -10,6 +10,8 @@ namespace Vakantiepark.Application.Extensions
             ArrivalTime = settings.ArrivalTime,
             DepartureTime = settings.DepartureTime,
             HighSeasonMinimumNights = settings.HighSeasonMinimumNights,
+            HighSeasonMaximumNights = settings.HighSeasonMaximumNights,
+            MaximumNights = settings.MaximumNights,
             DepositPercentage = settings.DepositPercentage,
             FreeCancellationDaysBeforeArrival = settings.FreeCancellationDaysBeforeArrival,
             NoRefundDaysBeforeArrival = settings.NoRefundDaysBeforeArrival,
@@ -23,6 +25,8 @@ namespace Vakantiepark.Application.Extensions
             settings.ArrivalTime = request.ArrivalTime!.Value;
             settings.DepartureTime = request.DepartureTime!.Value;
             settings.HighSeasonMinimumNights = request.HighSeasonMinimumNights!.Value;
+            settings.HighSeasonMaximumNights = request.HighSeasonMaximumNights!.Value;
+            settings.MaximumNights = request.MaximumNights!.Value;
             settings.DepositPercentage = request.DepositPercentage!.Value;
             settings.FreeCancellationDaysBeforeArrival = request.FreeCancellationDaysBeforeArrival!.Value;
             settings.NoRefundDaysBeforeArrival = request.NoRefundDaysBeforeArrival!.Value;

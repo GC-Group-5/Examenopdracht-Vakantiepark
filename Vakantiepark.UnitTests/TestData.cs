@@ -138,6 +138,8 @@ namespace Vakantiepark.UnitTests
                 ArrivalTime = new TimeOnly(15, 0),
                 DepartureTime = new TimeOnly(10, 0),
                 HighSeasonMinimumNights = 7,
+                HighSeasonMaximumNights = 21,
+                MaximumNights = 42,
                 SecurityDeposit = 250m,
                 DepositPercentage = 20m,
                 FreeCancellationDaysBeforeArrival = 30,
