@@ -1,9 +1,10 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using System.Security.Claims;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Shared.Constants;
+using Vakantiepark.Shared.DTOs.Booking;
 using Vakantiepark.Shared.DTOs.Reservations;
 
 namespace Vakantiepark.API.Controllers
@@ -39,7 +40,7 @@ namespace Vakantiepark.API.Controllers
         [HttpPost("{bookingNumber}/ConfirmDeposit")]
         public async Task<IActionResult> ConfirmDepositAsync(string bookingNumber)
             => await RunAsync(() => BookingService.ConfirmDepositAsync(bookingNumber), "De aanbetaling is verwerkt en de boeking is bevestigd.");
-            
+
         // US-51: the free units for the new dates (or other types when the own type is full), before saving.
         [HttpGet("{id:guid}/ChangeOptions")]
         public async Task<IActionResult> GetChangeOptionsAsync(
@@ -48,6 +49,11 @@ namespace Vakantiepark.API.Controllers
             [FromQuery, BindRequired] DateOnly departureDate,
             [FromQuery, BindRequired] int numberOfGuests)
             => await RunAsync(() => BookingService.GetChangeOptionsAsync(id, arrivalDate, departureDate, numberOfGuests));
+
+        // US-33: a staff member books for a guest on the phone, with the same rules, price and email as online.
+        [HttpPost("Phone")]
+        public async Task<IActionResult> CreatePhoneBookingAsync(CreateBookingRequest request)
+            => await RunAsync(() => BookingService.CreateAsync(request, StaffUserId()));
 
         // US-14: the same rules as for a guest, without the term; returns the updated reservation.
         [HttpPut("{id:guid}")]
