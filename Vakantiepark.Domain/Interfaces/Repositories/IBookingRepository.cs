@@ -18,6 +18,9 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
         Task<Booking?> GetByIdWithDetailsAsync(Guid id);
         Task CancelAsync(Booking booking, decimal cancellationFee);
 
+        // US-49: saves the tracked booking after check-out, together with its new log line.
+        Task CheckOutAsync(Booking booking);
+
         Task<bool> TryUpdateAsync(Booking booking, List<BookingGuest> coTravellers);
 
         // US-13: one page of the reservations overview. Cancelled bookings are included;

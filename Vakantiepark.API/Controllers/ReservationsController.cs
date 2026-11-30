@@ -16,11 +16,13 @@ namespace Vakantiepark.API.Controllers
     {
         private readonly IReservationService ReservationService;
         private readonly IBookingService BookingService;
+        private readonly ICheckOutService CheckOutService;
 
-        public ReservationsController(IReservationService reservationService, IBookingService bookingService)
+        public ReservationsController(IReservationService reservationService, IBookingService bookingService, ICheckOutService checkOutService)
         {
             ReservationService = reservationService;
             BookingService = bookingService;
+            CheckOutService = checkOutService;
         }
 
         [HttpGet]
@@ -54,6 +56,15 @@ namespace Vakantiepark.API.Controllers
             => await RunAsync(async () =>
             {
                 await BookingService.CancelByStaffAsync(id, request, StaffUserId());
+                return await ReservationService.GetByIdAsync(id);
+            });
+
+        // US-49: returns the reservation as it is now, so the page shows the new status and the note at once.
+        [HttpPost("{id:guid}/CheckOut")]
+        public async Task<IActionResult> CheckOutAsync(Guid id, StaffCheckOutRequest request)
+            => await RunAsync(async () =>
+            {
+                await CheckOutService.CheckOutAsync(id, request, StaffUserId());
                 return await ReservationService.GetByIdAsync(id);
             });
 

@@ -54,6 +54,8 @@ namespace Vakantiepark.Application.Services
             response.UnitCode = booking.AccommodationUnit.Code;
             response.CreatedAt = booking.CreatedAt;
             response.CancellationFee = booking.CancellationFee;
+            response.KeysReturned = booking.KeysReturned;
+            response.SecurityDepositReturned = booking.SecurityDepositReturned;
             response.Changes = booking.Changes
                 .OrderByDescending(change => change.ChangedAt)
                 .Select(change => change.ToResponse())

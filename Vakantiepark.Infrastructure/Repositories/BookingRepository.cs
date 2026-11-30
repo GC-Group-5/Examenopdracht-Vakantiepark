@@ -65,6 +65,12 @@ namespace Vakantiepark.Infrastructure.Repositories
 
         // A cancelled booking keeps its row (status "Geannuleerd"); deleted_at frees the unit,
         // because the overlap constraint only counts bookings where deleted_at is null.
+        public async Task CheckOutAsync(Booking booking)
+        {
+            booking.UpdatedAt = DateTime.UtcNow;
+            await Context.SaveChangesAsync();
+        }
+
         public async Task CancelAsync(Booking booking, decimal cancellationFee)
         {
             booking.CancellationFee = cancellationFee;
