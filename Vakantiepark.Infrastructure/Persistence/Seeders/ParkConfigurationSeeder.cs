@@ -86,6 +86,11 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             // A test account until the client gives the real one (open question in US-46).
             BankAccountNumber = DefaultBankAccountNumber,
             BankAccountName = DefaultBankAccountName,
+            // Until the client answers (asked on 26 November): 09:00 to 21:00, slots of 1.5 hours, 80 people.
+            PoolOpensAt = new TimeOnly(9, 0),
+            PoolClosesAt = new TimeOnly(21, 0),
+            SwimSlotMinutes = 90,
+            SwimSlotDefaultCapacity = 80,
             CreatedAt = now,
         };
 
