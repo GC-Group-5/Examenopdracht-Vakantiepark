@@ -11,6 +11,12 @@
         <dd class="col-sm-8">@bookedAt.ToLocalTime().ToString(DateFormats.DateAndTime)</dd>
     }
 
+    @if (BookedByStaffName is not null)
+    {
+        <dt class="col-sm-4">Ingevoerd</dt>
+        <dd class="col-sm-8">Telefonisch, door @BookedByStaffName</dd>
+    }
+
     <dt class="col-sm-4">Verblijf</dt>
     <dd class="col-sm-8">@Booking.AccommodationTypeName@(UnitCode is null ? "" : $" · {UnitCode}") · zone @Booking.Zone</dd>
 
@@ -63,6 +69,10 @@
 
     [Parameter]
     public string? UnitCode { get; set; }
+
+    // Staff only (US-33): who entered a phone booking; empty for a booking made online.
+    [Parameter]
+    public string? BookedByStaffName { get; set; }
 
     // Staff also see accessibility and can mail or call the guest from here.
     [Parameter]

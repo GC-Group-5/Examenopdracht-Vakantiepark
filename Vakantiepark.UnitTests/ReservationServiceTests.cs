@@ -157,6 +157,28 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
+        public async Task GetById_PhoneBooking_ShowsWhoEnteredIt()
+        {
+            Booking booking = CreateBooking(Today.AddDays(5), Today.AddDays(10), configure: booking => booking.CreatedBy = TestData.CreateUser());
+            _bookingRepository.Setup(x => x.GetByIdWithDetailsAsync(booking.Id)).ReturnsAsync(booking);
+
+            ReservationDetailResponse detail = await _sut.GetByIdAsync(booking.Id);
+
+            Assert.Equal("Mila Medewerker", detail.BookedByStaffName);
+        }
+
+        [Fact]
+        public async Task GetById_OnlineBooking_HasNoStaffName()
+        {
+            Booking booking = CreateBooking(Today.AddDays(5), Today.AddDays(10));
+            _bookingRepository.Setup(x => x.GetByIdWithDetailsAsync(booking.Id)).ReturnsAsync(booking);
+
+            ReservationDetailResponse detail = await _sut.GetByIdAsync(booking.Id);
+
+            Assert.Null(detail.BookedByStaffName);
+        }
+
+        [Fact]
         public async Task GetDayOverview_SplitsArrivalsAndDeparturesOfTheDay()
         {
             Booking arriving = CreateBooking(Today, Today.AddDays(4));

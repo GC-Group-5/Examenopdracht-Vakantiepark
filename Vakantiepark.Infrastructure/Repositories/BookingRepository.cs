@@ -173,6 +173,7 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Include(x => x.Guests)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Type)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Zone)
-                .Include(x => x.Changes).ThenInclude(x => x.User);
+                .Include(x => x.Changes).ThenInclude(x => x.User)
+                .Include(x => x.CreatedBy);
     }
 }
