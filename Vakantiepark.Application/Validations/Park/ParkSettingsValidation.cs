@@ -11,6 +11,9 @@ namespace Vakantiepark.Application.Validations.Park
             if (request.DepartureTime >= request.ArrivalTime)
                 throw new ArgumentException("De vertrektijd moet vóór de aankomsttijd liggen.");
 
+            if (request.CampingDepartureTime >= request.CampingArrivalTime)
+                throw new ArgumentException("De vertrektijd voor kampeerplaatsen moet vóór de aankomsttijd liggen.");
+
             if (request.NoRefundDaysBeforeArrival > request.FreeCancellationDaysBeforeArrival)
                 throw new ArgumentException("Het aantal dagen zonder terugbetaling mag niet groter zijn dan het aantal dagen voor gratis annuleren.");
 

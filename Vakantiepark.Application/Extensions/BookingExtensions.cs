@@ -7,13 +7,14 @@ using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Validations.Booking;
 using Vakantiepark.Domain.Enums;
 using Vakantiepark.Shared.Constants;
+using Vakantiepark.Domain.Enums;
 
 namespace Vakantiepark.Application.Extensions
 {
     public static class BookingExtensions
     {
         // The main booker and every fellow traveller with a name become a BookingGuest.
-        public static Booking ToEntity(this CreateBookingRequest request, Guid accommodationUnitId, string bookingNumber, PriceSpecificationResponse price, ParkSettings settings, DateOnly today)
+                public static Booking ToEntity(this CreateBookingRequest request, Guid accommodationUnitId, string bookingNumber, PriceSpecificationResponse price, ParkSettings settings, AccommodationCategory category, DateOnly today)
             => new Booking()
             {
                 BookingNumber = bookingNumber,
@@ -25,8 +26,8 @@ namespace Vakantiepark.Application.Extensions
                 PhoneNumber = request.PhoneNumber.Trim(),
                 ArrivalDate = request.ArrivalDate,
                 DepartureDate = request.DepartureDate,
-                ArrivalTime = settings.ArrivalTime,
-                DepartureTime = settings.DepartureTime,
+                ArrivalTime = settings.GetArrivalTime(category),
+                DepartureTime = settings.GetDepartureTime(category),
                 FreeCancellationDaysBeforeArrival = settings.FreeCancellationDaysBeforeArrival,
                 NoRefundDaysBeforeArrival = settings.NoRefundDaysBeforeArrival,
                 NumberOfGuests = request.NumberOfGuests,
@@ -53,6 +54,13 @@ namespace Vakantiepark.Application.Extensions
         public static int CountChildrenUnder12(this List<TravellerRequest> coTravellers, DateOnly arrivalDate)
             => coTravellers.Count(traveller => traveller.BirthDate is DateOnly birthDate
                 && CreateBookingRequestValidation.AgeOn(birthDate, arrivalDate) < BookingRules.TouristTaxMinimumAge);
+
+        // The fellow travellers already on a booking, in the shape a change request uses.
+        public static List<TravellerRequest> ToCoTravellers(this IEnumerable<BookingGuest> guests)
+            => guests
+                .Where(guest => !guest.IsMainBooker)
+                .Select(guest => new TravellerRequest() { Name = guest.Name, BirthDate = guest.BirthDate })
+                .ToList();
 
         // Only travellers with a name are saved; an empty row means "not known yet".
         public static List<BookingGuest> ToGuests(this List<TravellerRequest> coTravellers)

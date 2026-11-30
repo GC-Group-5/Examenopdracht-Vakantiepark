@@ -11,6 +11,12 @@ namespace Vakantiepark.Shared.DTOs.Park
         [Required(ErrorMessage = "Vul de vertrektijd in.")]
         public TimeOnly? DepartureTime { get; set; }
 
+        [Required(ErrorMessage = "Vul de aankomsttijd voor kampeerplaatsen in.")]
+        public TimeOnly? CampingArrivalTime { get; set; }
+
+        [Required(ErrorMessage = "Vul de vertrektijd voor kampeerplaatsen in.")]
+        public TimeOnly? CampingDepartureTime { get; set; }
+
         [Required(ErrorMessage = "Vul het minimum aantal nachten in het hoogseizoen in.")]
         [Range(1, 60, ErrorMessage = "Het minimum aantal nachten moet tussen 1 en 60 liggen.")]
         public int? HighSeasonMinimumNights { get; set; }

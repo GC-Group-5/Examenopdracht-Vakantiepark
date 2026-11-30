@@ -709,6 +709,18 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasMaxLength(34)
                         .HasColumnType("character varying(34)")
                         .HasColumnName("bank_account_number");
+                        
+                    b.Property<TimeOnly>("CampingArrivalTime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time without time zone")
+                        .HasDefaultValue(new TimeOnly(13, 0, 0))
+                        .HasColumnName("camping_arrival_time");
+
+                    b.Property<TimeOnly>("CampingDepartureTime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time without time zone")
+                        .HasDefaultValue(new TimeOnly(11, 0, 0))
+                        .HasColumnName("camping_departure_time");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")

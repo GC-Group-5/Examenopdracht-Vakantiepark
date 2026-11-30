@@ -9,6 +9,8 @@ namespace Vakantiepark.Domain.Entities
         public Guid Id { get; set; }
         public TimeOnly ArrivalTime { get; set; }
         public TimeOnly DepartureTime { get; set; }
+        public TimeOnly CampingArrivalTime { get; set; }
+        public TimeOnly CampingDepartureTime { get; set; }
         public int HighSeasonMinimumNights { get; set; }
         public decimal PetCleaningFee { get; set; }
         public decimal SecurityDeposit { get; set; }
