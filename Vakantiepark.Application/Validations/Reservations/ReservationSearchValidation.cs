@@ -20,7 +20,7 @@ namespace Vakantiepark.Application.Validations.Reservations
         public static bool? ParseDepositLate(string? status) => status?.Trim() switch
         {
             BookingStatuses.AanbetalingTeLaat => true,
-            BookingStatuses.InAfwachting => false,
+            BookingStatuses.InAfwachtingVanAanbetaling => false,
             _ => null,
         };
 
@@ -32,12 +32,12 @@ namespace Vakantiepark.Application.Validations.Reservations
 
             return status.Trim() switch
             {
-                BookingStatuses.InAfwachting or BookingStatuses.AanbetalingTeLaat => BookingState.AwaitingDeposit,
+                BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat => BookingState.AwaitingDeposit,
                 BookingStatuses.Bevestigd => BookingState.Confirmed,
                 BookingStatuses.Ingecheckt => BookingState.CheckedIn,
                 BookingStatuses.Uitgecheckt => BookingState.CheckedOut,
                 BookingStatuses.Geannuleerd => BookingState.Cancelled,
-                _ => throw new ArgumentException($"Kies {BookingStatuses.InAfwachting}, {BookingStatuses.AanbetalingTeLaat}, {BookingStatuses.Bevestigd}, {BookingStatuses.Ingecheckt}, {BookingStatuses.Uitgecheckt} of {BookingStatuses.Geannuleerd} als status."),
+                _ => throw new ArgumentException($"Kies {BookingStatuses.InAfwachtingVanAanbetaling}, {BookingStatuses.AanbetalingTeLaat}, {BookingStatuses.Bevestigd}, {BookingStatuses.Ingecheckt}, {BookingStatuses.Uitgecheckt} of {BookingStatuses.Geannuleerd} als status."),
             };
         }
     }

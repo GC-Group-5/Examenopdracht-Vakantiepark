@@ -709,7 +709,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasMaxLength(34)
                         .HasColumnType("character varying(34)")
                         .HasColumnName("bank_account_number");
-                        
+
                     b.Property<TimeOnly>("CampingArrivalTime")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("time without time zone")
@@ -747,9 +747,17 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("free_cancellation_days_before_arrival");
 
+                    b.Property<int>("HighSeasonMaximumNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("high_season_maximum_nights");
+
                     b.Property<int>("HighSeasonMinimumNights")
                         .HasColumnType("integer")
                         .HasColumnName("high_season_minimum_nights");
+
+                    b.Property<int>("MaximumNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximum_nights");
 
                     b.Property<int>("NoRefundDaysBeforeArrival")
                         .HasColumnType("integer")

@@ -18,7 +18,7 @@ namespace Vakantiepark.Application.Helpers
 
         public static string ToText(BookingState state) => state switch
         {
-            BookingState.AwaitingDeposit => BookingStatuses.InAfwachting,
+            BookingState.AwaitingDeposit => BookingStatuses.InAfwachtingVanAanbetaling,
             BookingState.CheckedIn => BookingStatuses.Ingecheckt,
             BookingState.CheckedOut => BookingStatuses.Uitgecheckt,
             BookingState.Cancelled => BookingStatuses.Geannuleerd,

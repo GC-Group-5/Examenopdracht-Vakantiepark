@@ -12,8 +12,8 @@ using Vakantiepark.Infrastructure.Persistence;
 namespace Vakantiepark.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDBContext))]
-    [Migration("20261126142733_AddedBookingStatusAndDepositDueDate")]
-    partial class AddedBookingStatusAndDepositDueDate
+    [Migration("20261127093632_AddedBookingStatus")]
+    partial class AddedBookingStatus
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -295,10 +295,6 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("deposit");
 
-                    b.Property<DateOnly>("DepositDueDate")
-                        .HasColumnType("date")
-                        .HasColumnName("deposit_due_date");
-
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -347,10 +343,8 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("security_deposit");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
                         .HasColumnName("status");
 
                     b.Property<decimal>("TotalPrice")
@@ -384,9 +378,6 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.HasIndex("BookingNumber")
                         .IsUnique()
                         .HasDatabaseName("ix_bookings_booking_number");
-
-                    b.HasIndex("Status")
-                        .HasDatabaseName("ix_bookings_status");
 
                     b.ToTable("bookings", (string)null);
                 });
@@ -839,6 +830,52 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.ToTable("tourist_tax_rates", (string)null);
                 });
 
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.TrustedDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trusted_devices");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trusted_devices_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_trusted_devices_user_id");
+
+                    b.ToTable("trusted_devices", (string)null);
+                });
+
             modelBuilder.Entity("Vakantiepark.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -864,6 +901,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("failed_login_attempts");
 
+                    b.Property<int>("FailedLoginCodeAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_login_code_attempts");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -877,6 +918,15 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lockout_end");
+
+                    b.Property<DateTime?>("LoginCodeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("login_code_expires_at");
+
+                    b.Property<string>("LoginCodeHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("login_code_hash");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -1082,6 +1132,18 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_maintenance_periods_accommodations_accommodation_unit_id");
 
                     b.Navigation("AccommodationUnit");
+                });
+
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.TrustedDevice", b =>
+                {
+                    b.HasOne("Vakantiepark.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trusted_devices_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.Accommodation", b =>
