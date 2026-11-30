@@ -1,5 +1,5 @@
 ﻿@page "/beheer/schoonmaak"
-@attribute [Authorize(Roles = Roles.Schoonmaker)]
+@attribute [Authorize(Roles = Roles.CleanerPageAccess)]
 @using System.Globalization
 @using Vakantiepark.Shared.DTOs.Cleaning
 @inject ICleaningService CleaningService

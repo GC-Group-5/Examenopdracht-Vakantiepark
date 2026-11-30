@@ -23,7 +23,7 @@
                 <AuthorizeView Roles="@Roles.Staff">
                     <li class="nav-item"><NavLink class="nav-link" href="beheer" Match="NavLinkMatch.All">Beheer</NavLink></li>
                 </AuthorizeView>
-                <AuthorizeView Roles="@Roles.Schoonmaker">
+                <AuthorizeView Roles="@Roles.CleanerPageAccess">
                     <li class="nav-item"><NavLink class="nav-link" href="beheer/schoonmaak">Schoonmaak</NavLink></li>
                 </AuthorizeView>
             </ul>
