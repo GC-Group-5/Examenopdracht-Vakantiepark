@@ -89,7 +89,7 @@
                     <div class="col-lg-6">
                         <fieldset class="p-4 border rounded-4 bg-white h-100">
                             <legend class="h5 float-none">Verblijf en extra kosten</legend>
-                            <p class="small text-muted-du">Het minimum geldt voor boekingen met een nacht in een hoogseizoen.</p>
+                            <p class="small text-muted-du">De hoogseizoenregels gelden voor boekingen met een nacht in een hoogseizoen.</p>
                             <div class="row g-3">
                                 <div class="col-sm-6">
                                     <label class="form-label" for="minimum-nights">Minimum verblijf hoogseizoen</label>
@@ -98,6 +98,22 @@
                                         <span class="input-group-text">nachten</span>
                                     </div>
                                     <ValidationMessage For="() => settings.Rules.HighSeasonMinimumNights" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="high-season-maximum-nights">Maximum verblijf hoogseizoen</label>
+                                    <div class="input-group">
+                                        <InputNumber id="high-season-maximum-nights" class="form-control" @bind-Value="settings.Rules.HighSeasonMaximumNights" />
+                                        <span class="input-group-text">nachten</span>
+                                    </div>
+                                    <ValidationMessage For="() => settings.Rules.HighSeasonMaximumNights" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="maximum-nights">Maximum verblijf buiten hoogseizoen</label>
+                                    <div class="input-group">
+                                        <InputNumber id="maximum-nights" class="form-control" @bind-Value="settings.Rules.MaximumNights" />
+                                        <span class="input-group-text">nachten</span>
+                                    </div>
+                                    <ValidationMessage For="() => settings.Rules.MaximumNights" />
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label" for="pet-fee">Schoonmaakkosten huisdieren</label>

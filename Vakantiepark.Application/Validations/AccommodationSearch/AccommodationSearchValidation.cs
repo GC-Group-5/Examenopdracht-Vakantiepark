@@ -1,4 +1,3 @@
-using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Enums;
 
 namespace Vakantiepark.Application.Validations.AccommodationSearch
@@ -30,25 +29,6 @@ namespace Vakantiepark.Application.Validations.AccommodationSearch
                 return parsed;
 
             throw new ArgumentException("Kies vakantiewoning of kampeerplaats als soort verblijf.");
-        }
-
-        // US-06: when the period falls (partly) in a high season, the whole stay must
-        // meet the minimum number of nights; the visitor then sees no results but a
-        // message naming the minimum, not a booking rejection.
-        public static string? GetHighSeasonSearchMessage(this List<Season> seasons, ParkSettings? settings, DateOnly arrivalDate, DateOnly departureDate)
-        {
-            if (settings is null)
-                return null;
-
-            int nights = departureDate.DayNumber - arrivalDate.DayNumber;
-            Season? highSeason = seasons
-                .Where(season => season.IsHighSeason)
-                .FirstOrDefault(season => season.StartDate < departureDate && arrivalDate <= season.EndDate);
-
-            if (highSeason is null || nights >= settings.HighSeasonMinimumNights)
-                return null;
-
-            return $"In het hoogseizoen ({highSeason.Name}) moet een boeking minimaal {settings.HighSeasonMinimumNights} nachten zijn. Pas je aankomst- of vertrekdatum aan.";
         }
     }
 }
