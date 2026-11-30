@@ -97,7 +97,7 @@
                 </EditForm>
             }
 
-            @if (reservation.SecurityDepositReturned is decimal returned)
+            @if (reservation.Status == BookingStatuses.Uitgecheckt && reservation.SecurityDepositReturned is decimal returned)
             {
                 <div class="detail-meta-card mt-4">
                     <strong>Uitgecheckt:</strong> sleutels ingeleverd, borg terug @returned.ToString("C") van @reservation.SecurityDeposit.ToString("C")
