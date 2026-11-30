@@ -41,6 +41,10 @@ namespace Vakantiepark.Domain.Entities
         public decimal? CancellationFee { get; set; }
         public decimal SecurityDeposit { get; set; }
 
+        // US-49: set when reception checks the guest out. Empty until then.
+        public bool KeysReturned { get; set; }
+        public decimal? SecurityDepositReturned { get; set; }
+
         // US-46: a new booking waits for its deposit; staff move it on (paid, checked in, checked out).
         public BookingState Status { get; set; } = BookingState.AwaitingDeposit;
 
