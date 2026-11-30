@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Enums;
 using Vakantiepark.Shared.DTOs.Reservations;
 
@@ -14,7 +13,8 @@ namespace Vakantiepark.Application.Validations.Reservations
 
         private static readonly CultureInfo Dutch = new CultureInfo("nl-NL");
 
-        public static void Validate(this StaffCheckOutRequest request, Booking booking)
+        // Fully qualified: inside Validations, "Booking" is the namespace Validations.Booking.
+        public static void Validate(this StaffCheckOutRequest request, Vakantiepark.Domain.Entities.Booking booking)
         {
             if (booking.Status != BookingState.CheckedIn || booking.DeletedAt is not null)
                 throw new ArgumentException(NotCheckedInMessage);

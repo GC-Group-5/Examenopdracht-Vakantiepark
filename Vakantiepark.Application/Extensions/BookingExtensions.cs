@@ -7,7 +7,6 @@ using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Validations.Booking;
 using Vakantiepark.Domain.Enums;
 using Vakantiepark.Shared.Constants;
-using Vakantiepark.Domain.Enums;
 
 namespace Vakantiepark.Application.Extensions
 {
