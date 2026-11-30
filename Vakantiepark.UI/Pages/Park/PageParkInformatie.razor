@@ -1,6 +1,9 @@
 @page "/parkinformatie"
 @using Vakantiepark.Shared.DTOs.Park
+@implements IDisposable
 @inject IParkFacilityService ParkFacilityService
+@inject OfflineStorage OfflineStorage
+@inject ConnectionState ConnectionState
 
 <PageTitle>Parkinformatie | Vakantiepark D'r op Uut</PageTitle>
 
@@ -14,6 +17,11 @@
 
 <section class="section-pad">
     <div class="container">
+        @if (savedAt is not null)
+        {
+            <div class="alert alert-warning" role="status">Offline, laatst bijgewerkt op @savedAt.Value.ToLocalTime().ToString(DateFormats.DateAndTime).</div>
+        }
+
         @if (facilities is null && errorMessage is null)
         {
             <div class="p-4 border rounded-4 bg-white shadow-sm" role="status">De parkinformatie wordt opgehaald…</div>
@@ -43,11 +51,12 @@
                                 <img src="@facility.PhotoUrl" alt="@facility.Name" class="img-fluid rounded-3 mb-3" />
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <h3 class="h5 mb-1">@facility.Name</h3>
-                                    @if (facility.IsOpen)
+                                    @* Open or closed was worked out when the data was loaded, so offline it may be out of date. *@
+                                    @if (savedAt is null && facility.IsOpen)
                                     {
                                         <span class="badge rounded-pill text-bg-success">@(facility.StartsAt is null ? "Nu open" : "Nu bezig")</span>
                                     }
-                                    else if (facility.StartsAt is null)
+                                    else if (savedAt is null && facility.StartsAt is null)
                                     {
                                         <span class="badge rounded-pill text-bg-secondary">Gesloten</span>
                                     }
@@ -75,15 +84,53 @@
         ("Facility", "Voorzieningen"),
     ];
 
+    private const string OfflineKey = "parkinformatie";
+
     private List<ParkFacilityResponse>? facilities;
     private string? errorMessage;
 
+    // US-21: set when the page shows the stored information because the API could not be reached.
+    private DateTime? savedAt;
+
     protected override async Task OnInitializedAsync()
     {
-        ApiResponse<List<ParkFacilityResponse>> response = await ParkFacilityService.GetAllAsync();
-        facilities = response.Succeeded ? response.Value ?? [] : null;
-        errorMessage = response.Succeeded ? null : response.Message ?? LoadFailedMessage;
+        ConnectionState.Changed += OnConnectionChanged;
+        await LoadAsync();
     }
+
+    private async Task LoadAsync()
+    {
+        ApiResponse<List<ParkFacilityResponse>> response = await ParkFacilityService.GetAllAsync();
+        if (response.Succeeded)
+        {
+            facilities = response.Value ?? [];
+            errorMessage = null;
+            savedAt = null;
+            await OfflineStorage.SaveAsync(OfflineKey, facilities);
+            return;
+        }
+
+        SavedValue<List<ParkFacilityResponse>>? saved = await OfflineStorage.GetAsync<List<ParkFacilityResponse>>(OfflineKey);
+        facilities = saved?.Value;
+        savedAt = saved?.SavedAt;
+        errorMessage = saved is null ? response.Message ?? LoadFailedMessage : null;
+    }
+
+    // Back online: fetch the latest information, which also removes the offline message.
+    private void OnConnectionChanged()
+    {
+        if (!ConnectionState.IsOnline)
+            return;
+
+        InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+        => ConnectionState.Changed -= OnConnectionChanged;
 
     private static string When(ParkFacilityResponse facility)
     {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.AspNetCore.Components.Web;
 using System.Globalization;
+using Vakantiepark.UI.Application.Helpers;
 
 namespace Vakantiepark.UI
 {
@@ -17,7 +18,10 @@ namespace Vakantiepark.UI
             CultureInfo.DefaultThreadCurrentUICulture = culture;
 
             builder.Services.RegisterDependencies(builder.Configuration);
-            await builder.Build().RunAsync();
+            WebAssemblyHost host = builder.Build();
+
+            await host.Services.GetRequiredService<ConnectionState>().StartAsync();
+            await host.RunAsync();
         }
     }
 }
