@@ -1,5 +1,6 @@
 ﻿using Moq;
 using Vakantiepark.Application.Services;
+using Vakantiepark.Application.Validations.Reservations;
 using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Enums;
 using Vakantiepark.Domain.Interfaces.Repositories;
@@ -59,7 +60,7 @@ namespace Vakantiepark.UnitTests
         {
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.CheckOutAsync(_booking.Id, Request(180m, " "), _staffUserId));
 
-            Assert.Equal(CheckOutService.NoteRequiredMessage, exception.Message);
+            Assert.Equal(StaffCheckOutRequestValidation.NoteRequiredMessage, exception.Message);
             AssertNotCheckedOut();
         }
 
@@ -92,7 +93,7 @@ namespace Vakantiepark.UnitTests
 
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.CheckOutAsync(_booking.Id, Request(FullDeposit), _staffUserId));
 
-            Assert.Equal(CheckOutService.NotCheckedInMessage, exception.Message);
+            Assert.Equal(StaffCheckOutRequestValidation.NotCheckedInMessage, exception.Message);
             _bookingRepository.Verify(x => x.CheckOutAsync(It.IsAny<Booking>()), Times.Never);
         }
 
@@ -104,7 +105,7 @@ namespace Vakantiepark.UnitTests
 
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.CheckOutAsync(_booking.Id, request, _staffUserId));
 
-            Assert.Equal(CheckOutService.KeysNotReturnedMessage, exception.Message);
+            Assert.Equal(StaffCheckOutRequestValidation.KeysNotReturnedMessage, exception.Message);
             AssertNotCheckedOut();
         }
 
