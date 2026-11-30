@@ -1,4 +1,5 @@
 using Vakantiepark.Application.Extensions;
+using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Application.Validations.AccommodationSearch;
 using Vakantiepark.Domain.Entities;
@@ -54,9 +55,9 @@ namespace Vakantiepark.Application.Services
             List<Season> seasons = (await SeasonRepository.GetAllAsync()).ToList();
             ParkSettings? settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault();
 
-            string? highSeasonMessage = seasons.GetHighSeasonSearchMessage(settings, arrivalDate, departureDate);
-            if (highSeasonMessage is not null)
-                return new AccommodationSearchResponse { Message = highSeasonMessage };
+            string? stayLengthMessage = settings is null ? null : StayLengthRule.GetMessage(seasons, settings, arrivalDate, departureDate);
+            if (stayLengthMessage is not null)
+                return new AccommodationSearchResponse { Message = $"{stayLengthMessage} Pas je aankomst- of vertrekdatum aan." };
 
             List<AccommodationType> types = (await TypeRepository.GetAllAsync()).ToList();
 
