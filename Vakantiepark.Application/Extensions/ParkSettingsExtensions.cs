@@ -1,4 +1,5 @@
 using Vakantiepark.Domain.Entities;
+using Vakantiepark.Domain.Enums;
 using Vakantiepark.Shared.DTOs.Park;
 
 namespace Vakantiepark.Application.Extensions
@@ -9,6 +10,8 @@ namespace Vakantiepark.Application.Extensions
         {
             ArrivalTime = settings.ArrivalTime,
             DepartureTime = settings.DepartureTime,
+            CampingArrivalTime = settings.CampingArrivalTime,
+            CampingDepartureTime = settings.CampingDepartureTime,
             HighSeasonMinimumNights = settings.HighSeasonMinimumNights,
             DepositPercentage = settings.DepositPercentage,
             FreeCancellationDaysBeforeArrival = settings.FreeCancellationDaysBeforeArrival,
@@ -22,6 +25,8 @@ namespace Vakantiepark.Application.Extensions
         {
             settings.ArrivalTime = request.ArrivalTime!.Value;
             settings.DepartureTime = request.DepartureTime!.Value;
+            settings.CampingArrivalTime = request.CampingArrivalTime!.Value;
+            settings.CampingDepartureTime = request.CampingDepartureTime!.Value;
             settings.HighSeasonMinimumNights = request.HighSeasonMinimumNights!.Value;
             settings.DepositPercentage = request.DepositPercentage!.Value;
             settings.FreeCancellationDaysBeforeArrival = request.FreeCancellationDaysBeforeArrival!.Value;
@@ -29,6 +34,12 @@ namespace Vakantiepark.Application.Extensions
             settings.PetCleaningFee = request.PetCleaningFee!.Value;
             settings.SecurityDeposit = request.SecurityDeposit!.Value;
         }
+
+        public static TimeOnly GetArrivalTime(this ParkSettings settings, AccommodationCategory category)
+            => category == AccommodationCategory.CampingPitch ? settings.CampingArrivalTime : settings.ArrivalTime;
+
+        public static TimeOnly GetDepartureTime(this ParkSettings settings, AccommodationCategory category)
+            => category == AccommodationCategory.CampingPitch ? settings.CampingDepartureTime : settings.DepartureTime;
 
         public static AddTouristTaxRateRequest ToRequest(this TouristTaxRate rate) => new()
         {
