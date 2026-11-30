@@ -140,10 +140,16 @@ namespace Vakantiepark.UnitTests
                 CampingArrivalTime = new TimeOnly(13, 0),
                 CampingDepartureTime = new TimeOnly(11, 0),
                 HighSeasonMinimumNights = 7,
+                HighSeasonMaximumNights = 21,
+                MaximumNights = 42,
                 SecurityDeposit = 250m,
                 DepositPercentage = 20m,
                 FreeCancellationDaysBeforeArrival = 30,
                 NoRefundDaysBeforeArrival = 7,
+                PoolOpensAt = new TimeOnly(9, 0),
+                PoolClosesAt = new TimeOnly(21, 0),
+                SwimSlotMinutes = 90,
+                SwimSlotDefaultCapacity = 80,
             };
 
             configure?.Invoke(settings);

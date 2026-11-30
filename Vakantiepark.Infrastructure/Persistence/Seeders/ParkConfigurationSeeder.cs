@@ -71,11 +71,18 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             CampingArrivalTime = new TimeOnly(13, 0),
             CampingDepartureTime = new TimeOnly(11, 0),
             HighSeasonMinimumNights = 7,
+            HighSeasonMaximumNights = 21,
+            MaximumNights = 42,
             PetCleaningFee = 25m,
             SecurityDeposit = 250m,
             DepositPercentage = 20m,
             FreeCancellationDaysBeforeArrival = 30,
             NoRefundDaysBeforeArrival = 7,
+            // Until the client answers (asked on 26 November): 09:00 to 21:00, slots of 1.5 hours, 80 people.
+            PoolOpensAt = new TimeOnly(9, 0),
+            PoolClosesAt = new TimeOnly(21, 0),
+            SwimSlotMinutes = 90,
+            SwimSlotDefaultCapacity = 80,
             CreatedAt = now,
         };
 

@@ -36,6 +36,10 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetByIdAsync(Guid id)
             => await RunAsync(() => ReservationService.GetByIdAsync(id));
 
+        [HttpPost("{bookingNumber}/ConfirmDeposit")]
+        public async Task<IActionResult> ConfirmDepositAsync(string bookingNumber)
+            => await RunAsync(() => BookingService.ConfirmDepositAsync(bookingNumber), "De aanbetaling is verwerkt en de boeking is bevestigd.");
+            
         // US-51: the free units for the new dates (or other types when the own type is full), before saving.
         [HttpGet("{id:guid}/ChangeOptions")]
         public async Task<IActionResult> GetChangeOptionsAsync(

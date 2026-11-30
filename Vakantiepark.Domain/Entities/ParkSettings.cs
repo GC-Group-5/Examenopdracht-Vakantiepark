@@ -12,6 +12,11 @@ namespace Vakantiepark.Domain.Entities
         public TimeOnly CampingArrivalTime { get; set; }
         public TimeOnly CampingDepartureTime { get; set; }
         public int HighSeasonMinimumNights { get; set; }
+
+        // Longest stay (US-52): HighSeasonMaximumNights when a night falls in a high season, otherwise MaximumNights.
+        public int HighSeasonMaximumNights { get; set; }
+        public int MaximumNights { get; set; }
+
         public decimal PetCleaningFee { get; set; }
         public decimal SecurityDeposit { get; set; }
 
@@ -24,6 +29,13 @@ namespace Vakantiepark.Domain.Entities
         // - in between: the deposit is lost, the rest is refunded.
         public int FreeCancellationDaysBeforeArrival { get; set; }
         public int NoRefundDaysBeforeArrival { get; set; }
+
+        // Swimming pool (US-22), in park time. Every day is split into swim slots of SwimSlotMinutes from
+        // opening to closing; a new slot starts with SwimSlotDefaultCapacity places.
+        public TimeOnly PoolOpensAt { get; set; }
+        public TimeOnly PoolClosesAt { get; set; }
+        public int SwimSlotMinutes { get; set; }
+        public int SwimSlotDefaultCapacity { get; set; }
 
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
