@@ -689,6 +689,18 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("arrival_time");
 
+                    b.Property<TimeOnly>("CampingArrivalTime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time without time zone")
+                        .HasDefaultValue(new TimeOnly(13, 0, 0))
+                        .HasColumnName("camping_arrival_time");
+
+                    b.Property<TimeOnly>("CampingDepartureTime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time without time zone")
+                        .HasDefaultValue(new TimeOnly(11, 0, 0))
+                        .HasColumnName("camping_departure_time");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -710,9 +722,17 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("free_cancellation_days_before_arrival");
 
+                    b.Property<int>("HighSeasonMaximumNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("high_season_maximum_nights");
+
                     b.Property<int>("HighSeasonMinimumNights")
                         .HasColumnType("integer")
                         .HasColumnName("high_season_minimum_nights");
+
+                    b.Property<int>("MaximumNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximum_nights");
 
                     b.Property<int>("NoRefundDaysBeforeArrival")
                         .HasColumnType("integer")

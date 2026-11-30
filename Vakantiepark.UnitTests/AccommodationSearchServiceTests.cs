@@ -65,14 +65,7 @@ namespace Vakantiepark.UnitTests
                 EndDate = new DateOnly(2027, 8, 29),
                 IsHighSeason = true,
             }]);
-            _parkSettingsRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([new ParkSettings
-            {
-                Id = Guid.NewGuid(),
-                ArrivalTime = new TimeOnly(15, 0),
-                DepartureTime = new TimeOnly(10, 0),
-                HighSeasonMinimumNights = 7,
-                DepositPercentage = 20m,
-            }]);
+            _parkSettingsRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([TestData.CreateParkSettings()]);
             _zoneRepository.Setup(x => x.GetByIdAsync(_waterZone.Id)).ReturnsAsync(_waterZone);
             _zoneRepository.Setup(x => x.GetByIdAsync(_forestZone.Id)).ReturnsAsync(_forestZone);
             _maintenanceRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);

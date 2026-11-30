@@ -211,6 +211,28 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
+        public async Task CreateAsync_CampingPitch_UsesCampingTimesFromParkSettings()
+        {
+            AccommodationType campingType = TestData.CreateAccommodationType(type =>
+            {
+                type.Slug = "tentplaats-basis";
+                type.Name = "Tentplaats Basis";
+                type.Category = AccommodationCategory.CampingPitch;
+            });
+            _accommodationTypeRepository.Setup(x => x.GetBySlugAsync(campingType.Slug)).ReturnsAsync(campingType);
+
+            CreateBookingRequest request = TestData.CreateNewBookingRequest();
+            request.AccommodationTypeSlug = campingType.Slug;
+
+            BookingResponse response = await _sut.CreateAsync(request);
+
+            Assert.Equal(new TimeOnly(13, 0), response.ArrivalTime);
+            Assert.Equal(new TimeOnly(11, 0), response.DepartureTime);
+            Assert.Equal(new TimeOnly(13, 0), _savedBooking!.ArrivalTime);
+            Assert.Equal(new TimeOnly(11, 0), _savedBooking.DepartureTime);
+        }
+
+        [Fact]
         public async Task CreateAsync_ValidRequest_StoresTheCancellationLimitsOfTheParkSettings()
         {
             await _sut.CreateAsync(TestData.CreateNewBookingRequest());
@@ -377,6 +399,24 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(30, quote.FreeCancellationDaysBeforeArrival);
             Assert.Equal(7, quote.NoRefundDaysBeforeArrival);
             _bookingRepository.Verify(x => x.TryAddAsync(It.IsAny<Booking>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetQuoteAsync_CampingPitch_UsesCampingTimesFromParkSettings()
+        {
+            AccommodationType campingType = TestData.CreateAccommodationType(type =>
+            {
+                type.Slug = "tentplaats-basis";
+                type.Name = "Tentplaats Basis";
+                type.Category = AccommodationCategory.CampingPitch;
+            });
+            _accommodationTypeRepository.Setup(x => x.GetBySlugAsync(campingType.Slug)).ReturnsAsync(campingType);
+            DateOnly arrival = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+
+            BookingQuoteResponse quote = await _sut.GetQuoteAsync(campingType.Slug, arrival, arrival.AddDays(2), new AccommodationUnitFilter { NumberOfGuests = 2 }, 0, null);
+
+            Assert.Equal(new TimeOnly(13, 0), quote.ArrivalTime);
+            Assert.Equal(new TimeOnly(11, 0), quote.DepartureTime);
         }
 
         [Fact]

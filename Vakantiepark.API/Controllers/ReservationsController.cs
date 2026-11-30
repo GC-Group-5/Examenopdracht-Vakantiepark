@@ -39,6 +39,15 @@ namespace Vakantiepark.API.Controllers
         [HttpPost("{bookingNumber}/ConfirmDeposit")]
         public async Task<IActionResult> ConfirmDepositAsync(string bookingNumber)
             => await RunAsync(() => BookingService.ConfirmDepositAsync(bookingNumber), "De aanbetaling is verwerkt en de boeking is bevestigd.");
+            
+        // US-51: the free units for the new dates (or other types when the own type is full), before saving.
+        [HttpGet("{id:guid}/ChangeOptions")]
+        public async Task<IActionResult> GetChangeOptionsAsync(
+            Guid id,
+            [FromQuery, BindRequired] DateOnly arrivalDate,
+            [FromQuery, BindRequired] DateOnly departureDate,
+            [FromQuery, BindRequired] int numberOfGuests)
+            => await RunAsync(() => BookingService.GetChangeOptionsAsync(id, arrivalDate, departureDate, numberOfGuests));
 
         // US-14: the same rules as for a guest, without the term; returns the updated reservation.
         [HttpPut("{id:guid}")]
