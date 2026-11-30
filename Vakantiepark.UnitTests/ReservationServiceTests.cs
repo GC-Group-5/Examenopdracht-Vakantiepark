@@ -107,13 +107,13 @@ namespace Vakantiepark.UnitTests
 
             PagedResponse<ReservationListItemResponse> page = await _sut.SearchAsync(new ReservationSearchRequest());
 
-            Assert.Equal(new List<string>() { BookingStatuses.AanbetalingTeLaat, BookingStatuses.InAfwachting, BookingStatuses.Bevestigd }, page.Items.Select(item => item.Status).ToList());
+            Assert.Equal(new List<string>() { BookingStatuses.AanbetalingTeLaat, BookingStatuses.InAfwachtingVanAanbetaling, BookingStatuses.Bevestigd }, page.Items.Select(item => item.Status).ToList());
         }
 
         [Fact]
         public async Task Search_AwaitingDeposit_LeavesOutTheLateOnes()
         {
-            await _sut.SearchAsync(new ReservationSearchRequest() { Status = BookingStatuses.InAfwachting });
+            await _sut.SearchAsync(new ReservationSearchRequest() { Status = BookingStatuses.InAfwachtingVanAanbetaling });
 
             Assert.NotNull(_usedFilter);
             Assert.Equal(BookingState.AwaitingDeposit, _usedFilter.State);

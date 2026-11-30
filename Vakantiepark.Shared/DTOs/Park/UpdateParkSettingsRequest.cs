@@ -21,6 +21,14 @@ namespace Vakantiepark.Shared.DTOs.Park
         [Range(1, 60, ErrorMessage = "Het minimum aantal nachten moet tussen 1 en 60 liggen.")]
         public int? HighSeasonMinimumNights { get; set; }
 
+        [Required(ErrorMessage = "Vul het maximum aantal nachten in het hoogseizoen in.")]
+        [Range(1, 365, ErrorMessage = "Het maximum aantal nachten moet tussen 1 en 365 liggen.")]
+        public int? HighSeasonMaximumNights { get; set; }
+
+        [Required(ErrorMessage = "Vul het maximum aantal nachten buiten het hoogseizoen in.")]
+        [Range(1, 365, ErrorMessage = "Het maximum aantal nachten moet tussen 1 en 365 liggen.")]
+        public int? MaximumNights { get; set; }
+
         [Required(ErrorMessage = "Vul het aanbetalingspercentage in.")]
         [Range(typeof(decimal), "0", "100", ErrorMessage = "Het aanbetalingspercentage moet tussen 0 en 100 liggen.")]
         public decimal? DepositPercentage { get; set; }

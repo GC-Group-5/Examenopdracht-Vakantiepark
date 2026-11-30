@@ -80,7 +80,7 @@ namespace Vakantiepark.Application.Services
 
             AccommodationType type = await GetTypeAsync(accommodationTypeSlug);
             ParkSettings settings = await GetParkSettingsAsync();
-            await ValidateHighSeasonMinimumNightsAsync(arrivalDate, departureDate, settings);
+            await ValidateStayLengthAsync(arrivalDate, departureDate, settings);
             List<Accommodation> inServiceUnits = await AccommodationUnitRepository.GetInServiceUnitsAsync(type.Slug, arrivalDate, departureDate);
             int maxPets = GetMaximumPets(inServiceUnits);
             CreateBookingRequestValidation.ValidatePetCount(filter.NumberOfPets, maxPets);
@@ -116,7 +116,7 @@ namespace Vakantiepark.Application.Services
 
             AccommodationType type = await GetTypeAsync(request.AccommodationTypeSlug);
             ParkSettings settings = await GetParkSettingsAsync();
-            await ValidateHighSeasonMinimumNightsAsync(request.ArrivalDate, request.DepartureDate, settings);
+            await ValidateStayLengthAsync(request.ArrivalDate, request.DepartureDate, settings);
             List<Accommodation> inServiceUnits = await AccommodationUnitRepository.GetInServiceUnitsAsync(type.Slug, request.ArrivalDate, request.DepartureDate);
             int maxPets = GetMaximumPets(inServiceUnits);
             CreateBookingRequestValidation.ValidatePetCount(request.NumberOfPets, maxPets);
@@ -148,6 +148,23 @@ namespace Vakantiepark.Application.Services
             }
 
             throw new ArgumentException(CreateBookingRequestValidation.NotAvailableMessage);
+        }
+
+        public async Task ConfirmDepositAsync(string bookingNumber)
+        {
+            if (string.IsNullOrWhiteSpace(bookingNumber))
+                throw new ArgumentException("Vul een boekingsnummer in.");
+
+            Booking? booking = await BookingRepository.GetByBookingNumberAsync(bookingNumber.Trim().ToUpperInvariant());
+
+            if (booking is null)
+                throw new KeyNotFoundException(NotFoundMessage);
+
+            if (booking.Status != BookingState.AwaitingDeposit)
+                throw new ArgumentException("Deze boeking wacht niet op een aanbetaling.");
+
+            booking.Status = BookingState.Confirmed;
+            await BookingRepository.UpdateAsync(booking);
         }
 
         // The link from the confirmation email works up to and including the departure date.
@@ -283,7 +300,7 @@ namespace Vakantiepark.Application.Services
             Booking booking = await FindReservationAsync(bookingId);
             AccommodationType currentType = booking.AccommodationUnit.Type;
             CreateBookingRequestValidation.ValidateStay(currentType.Slug, arrivalDate, departureDate, numberOfGuests, booking.NumberOfPets, TimeProvider.GetToday());
-            await ValidateHighSeasonMinimumNightsAsync(arrivalDate, departureDate, await GetParkSettingsAsync());
+            await ValidateStayLengthAsync(arrivalDate, departureDate, await GetParkSettingsAsync());
 
             List<Accommodation> allUnits = await AccommodationUnitRepository.GetAllWithDetailsAsync();
             ChangeOptionTypeResponse ownType = await ToChangeOptionAsync(booking, currentType, allUnits, arrivalDate, departureDate, numberOfGuests);
@@ -489,7 +506,7 @@ namespace Vakantiepark.Application.Services
             Booking booking = await FindOwnBookingAsync(request.Token, guestBookingId);
             ParkSettings settings = await GetParkSettingsAsync();
 
-            if (!CancellationPolicy.CanChange(booking, settings, TimeProvider.GetToday()))
+            if (!CancellationPolicy.CanChange(booking))
                 throw new ArgumentException(CannotChangeMessage);
 
             return await PlanChangeAsync(booking, settings, request, booking.AccommodationUnit.Type, chosenUnitCode: null);
@@ -507,7 +524,7 @@ namespace Vakantiepark.Application.Services
                 throw new ArgumentException($"De hoofdboeker moet op de aankomstdatum minimaal {CreateBookingRequestValidation.MinimumMainBookerAge} jaar zijn.");
 
             CreateBookingRequestValidation.ValidateCoTravellers(request.NumberOfGuests, request.CoTravellers, TimeProvider.GetToday());
-            await ValidateHighSeasonMinimumNightsAsync(request.ArrivalDate, request.DepartureDate, settings);
+            await ValidateStayLengthAsync(request.ArrivalDate, request.DepartureDate, settings);
 
             List<Accommodation> freeUnits = await GetFreeUnitsAsync(booking, type.Slug, request.ArrivalDate, request.DepartureDate, request.NumberOfGuests);
 
@@ -583,7 +600,7 @@ namespace Vakantiepark.Application.Services
         {
             MyBookingResponse response = booking.ToMyBookingResponse(BookingStatus.Get(booking, TimeProvider.GetToday()));
             response.CanCancel = CancellationPolicy.CanCancel(booking, TimeProvider.GetToday());
-            response.CanChange = CancellationPolicy.CanChange(booking, settings, TimeProvider.GetToday());
+            response.CanChange = CancellationPolicy.CanChange(booking);
             response.CancellationFee = booking.CancellationFee;
             response.BankAccountNumber = settings.BankAccountNumber;
             response.BankAccountName = settings.BankAccountName;
@@ -629,21 +646,12 @@ namespace Vakantiepark.Application.Services
             return $"{typeName} heeft geen {place} voor {party}. Kies een ander verblijf.";
         }
 
-        // When the stay falls (partly) in a high season, it must last at least the minimum number of nights.
-        private async Task ValidateHighSeasonMinimumNightsAsync(DateOnly arrivalDate, DateOnly departureDate, ParkSettings settings)
+        // The same rule as the search, checked again before a stay is quoted, booked or changed.
+        private async Task ValidateStayLengthAsync(DateOnly arrivalDate, DateOnly departureDate, ParkSettings settings)
         {
-            if (settings.HighSeasonMinimumNights < 2)
-                return;
-
-            Season? overlappedSeason = (await SeasonRepository.GetAllAsync())
-                .Where(season => season.IsHighSeason)
-                .FirstOrDefault(season => season.StartDate < departureDate && arrivalDate <= season.EndDate);
-            if (overlappedSeason is null)
-                return;
-
-            int nights = departureDate.DayNumber - arrivalDate.DayNumber;
-            if (nights < settings.HighSeasonMinimumNights)
-                throw new ArgumentException($"In het hoogseizoen ({overlappedSeason.Name}) moet een boeking minimaal {settings.HighSeasonMinimumNights} nachten zijn.");
+            string? message = StayLengthRule.GetMessage(await SeasonRepository.GetAllAsync(), settings, arrivalDate, departureDate);
+            if (message is not null)
+                throw new ArgumentException(message);
         }
 
         private async Task<AccommodationType> GetTypeAsync(string accommodationTypeSlug)

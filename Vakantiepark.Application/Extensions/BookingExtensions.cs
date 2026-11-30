@@ -2,10 +2,10 @@ using Vakantiepark.Shared.DTOs.Booking;
 using Vakantiepark.Shared.DTOs.Price;
 using Vakantiepark.Shared.DTOs.Reservations;
 using Vakantiepark.Domain.Entities;
+using Vakantiepark.Domain.Enums;
 using System.Security.Cryptography;
 using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Validations.Booking;
-using Vakantiepark.Domain.Enums;
 using Vakantiepark.Shared.Constants;
 
 namespace Vakantiepark.Application.Extensions

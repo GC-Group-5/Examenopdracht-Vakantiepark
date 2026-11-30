@@ -9,7 +9,7 @@ namespace Vakantiepark.UI.Application.Helpers
             => status switch
             {
                 BookingStatuses.Geannuleerd or BookingStatuses.AanbetalingTeLaat => "text-bg-danger",
-                BookingStatuses.InAfwachting => "text-bg-warning",
+                BookingStatuses.InAfwachtingVanAanbetaling => "text-bg-warning",
                 BookingStatuses.Uitgecheckt => "text-bg-secondary",
                 _ => "text-bg-success",
             };

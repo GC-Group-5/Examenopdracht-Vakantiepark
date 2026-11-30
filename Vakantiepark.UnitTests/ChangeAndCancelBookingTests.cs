@@ -284,13 +284,37 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public async Task Change_Within30DaysOfArrival_IsRefused()
+        public async Task Change_Within30DaysOfArrival_IsAllowedWhileAwaitingDeposit()
         {
-            SetArrival(29);
+            SetArrival(10);
 
-            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.GetChangeQuoteAsync(ChangeRequest(shiftDays: 2), null));
+            ChangeQuoteResponse quote = await _sut.GetChangeQuoteAsync(ChangeRequest(shiftDays: 2), null);
+
+            Assert.Equal(600m, quote.OldTotalPrice);
+        }
+
+        [Fact]
+        public async Task Change_AfterDepositIsPaid_IsRefusedAndNothingIsSaved()
+        {
+            SetArrival(10);
+            _booking.Status = BookingState.Confirmed;
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ChangeAsync(ChangeRequest(shiftDays: 2), null));
 
             Assert.Equal(BookingService.CannotChangeMessage, exception.Message);
+            _bookingRepository.Verify(x => x.TryUpdateAsync(It.IsAny<Booking>(), It.IsAny<List<BookingGuest>>()), Times.Never);
+            _emailSender.Verify(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetMine_AwaitingDeposit_CanChangeAndShowsStatus()
+        {
+            _booking.DepositDueDate = Today.AddDays(10);
+
+            MyBookingResponse response = await _sut.GetMineByTokenAsync(Token);
+
+            Assert.Equal(BookingStatuses.InAfwachtingVanAanbetaling, response.Status);
+            Assert.True(response.CanChange);
         }
 
         [Fact]
@@ -338,13 +362,14 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public async Task Change_DepositAlreadyPaid_KeepsTheDueDate()
+        // A guest can no longer change a paid booking (US-50), so this goes through reception.
+        public async Task ChangeByStaffAsync_DepositAlreadyPaid_KeepsTheDueDate()
         {
             DateOnly paidDueDate = Today.AddDays(-5);
             _booking.Status = BookingState.Confirmed;
             _booking.DepositDueDate = paidDueDate;
 
-            await _sut.ChangeAsync(ChangeRequest(shiftDays: 2), null);
+            await _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 2), StaffUserId);
 
             Assert.Equal(paidDueDate, _booking.DepositDueDate);
         }
@@ -431,6 +456,7 @@ namespace Vakantiepark.UnitTests
         public async Task GetCancellationQuoteForStaffAsync_FreeCancellation_UsesBookerWording()
         {
             SetArrival(60);
+            _booking.Status = BookingState.Confirmed;
 
             CancellationQuoteResponse quote = await _sut.GetCancellationQuoteForStaffAsync(_booking.Id);
 
@@ -443,6 +469,7 @@ namespace Vakantiepark.UnitTests
         public async Task GetCancellationQuote_NoRefundPeriod_UsesRoleSpecificWordingAndKeepsTouristTaxRefund()
         {
             SetArrival(6);
+            _booking.Status = BookingState.Confirmed;
 
             CancellationQuoteResponse guestQuote = await _sut.GetCancellationQuoteAsync(Access(), null);
             CancellationQuoteResponse staffQuote = await _sut.GetCancellationQuoteForStaffAsync(_booking.Id);
@@ -459,6 +486,7 @@ namespace Vakantiepark.UnitTests
         public async Task GetCancellationQuote_DepositPeriod_UsesRoleSpecificWordingWithTheTermsInOrder()
         {
             SetArrival(20);
+            _booking.Status = BookingState.Confirmed;
 
             CancellationQuoteResponse guestQuote = await _sut.GetCancellationQuoteAsync(Access(), null);
             CancellationQuoteResponse staffQuote = await _sut.GetCancellationQuoteForStaffAsync(_booking.Id);
@@ -721,7 +749,7 @@ namespace Vakantiepark.UnitTests
             {
                 Id = Guid.NewGuid(),
                 BookingNumber = "K7M2XQ9P",
-                Status = BookingState.Confirmed,
+                Status = BookingState.AwaitingDeposit,
                 AccessToken = Token,
                 Name = "Jan Jansen",
                 Email = "jan@example.nl",
