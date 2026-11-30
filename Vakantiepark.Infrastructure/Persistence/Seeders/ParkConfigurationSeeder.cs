@@ -71,6 +71,8 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             CampingArrivalTime = new TimeOnly(13, 0),
             CampingDepartureTime = new TimeOnly(11, 0),
             HighSeasonMinimumNights = 7,
+            HighSeasonMaximumNights = 21,
+            MaximumNights = 42,
             PetCleaningFee = 25m,
             SecurityDeposit = 250m,
             DepositPercentage = 20m,

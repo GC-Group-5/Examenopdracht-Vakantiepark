@@ -17,6 +17,7 @@ namespace Vakantiepark.Application.Extensions
             => new Booking()
             {
                 BookingNumber = bookingNumber,
+                Status = BookingState.AwaitingDeposit,
                 AccessToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
                 Name = request.Name.Trim(),
                 Email = request.Email.Trim(),

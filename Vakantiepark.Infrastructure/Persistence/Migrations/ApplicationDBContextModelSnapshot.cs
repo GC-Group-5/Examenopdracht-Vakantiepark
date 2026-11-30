@@ -340,6 +340,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("security_deposit");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
                     b.Property<decimal>("TotalPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -779,9 +783,17 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("free_cancellation_days_before_arrival");
 
+                    b.Property<int>("HighSeasonMaximumNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("high_season_maximum_nights");
+
                     b.Property<int>("HighSeasonMinimumNights")
                         .HasColumnType("integer")
                         .HasColumnName("high_season_minimum_nights");
+
+                    b.Property<int>("MaximumNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximum_nights");
 
                     b.Property<int>("NoRefundDaysBeforeArrival")
                         .HasColumnType("integer")

@@ -97,6 +97,15 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
+        public async Task UpdateAsync_HighSeasonMaximumBelowMinimum_ThrowsArgumentException()
+        {
+            UpdateParkSettingsRequest request = _settings.ToRequest();
+            request.HighSeasonMaximumNights = 6;
+
+            await Assert.ThrowsAsync<ArgumentException>(() => _sut.UpdateAsync(request));
+        }
+
+        [Fact]
         public async Task AddTouristTaxRateAsync_SameValidFromAsExisting_ThrowsArgumentException()
         {
             AddTouristTaxRateRequest request = new AddTouristTaxRateRequest { AmountPerPersonPerNight = 3m, ValidFrom = new DateOnly(2026, 1, 1) };
