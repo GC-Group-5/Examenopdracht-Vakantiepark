@@ -49,8 +49,12 @@ namespace Vakantiepark.Domain.Entities
         // Navigation Keys
         public Guid AccommodationUnitId { get; set; }
 
+        // US-33: the staff member who entered a phone booking; empty for a booking made online.
+        public Guid? CreatedByUserId { get; set; }
+
         // Navigation Properties
         public Accommodation AccommodationUnit { get; set; } = null!;
+        public User? CreatedBy { get; set; }
         public List<BookingGuest> Guests { get; set; } = [];
         public List<BookingChange> Changes { get; set; } = [];
     }
