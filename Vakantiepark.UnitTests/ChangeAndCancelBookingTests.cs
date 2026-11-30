@@ -534,6 +534,35 @@ namespace Vakantiepark.UnitTests
             Assert.Empty(_booking.Changes);
         }
 
+        [Theory]
+        [InlineData(BookingState.CheckedIn)]
+        [InlineData(BookingState.CheckedOut)]
+        public async Task ChangeByStaffAsync_CheckedInOrOut_IsRefusedAndNothingIsSaved(BookingState state)
+        {
+            _booking.Status = state;
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 2), StaffUserId));
+
+            Assert.Equal(BookingService.CheckedInOrOutMessage, exception.Message);
+            _bookingRepository.Verify(x => x.TryUpdateAsync(It.IsAny<Booking>(), It.IsAny<List<BookingGuest>>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData(BookingState.CheckedIn)]
+        [InlineData(BookingState.CheckedOut)]
+        public async Task CancelByStaffAsync_CheckedInOrOut_IsRefusedAndNothingIsSaved(BookingState state)
+        {
+            _booking.Status = state;
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.CancelByStaffAsync(_booking.Id, new StaffCancelBookingRequest() { Reason = "Gast ziek" }, StaffUserId));
+
+            Assert.Equal(BookingService.CheckedInOrOutMessage, exception.Message);
+            _bookingRepository.Verify(x => x.CancelAsync(It.IsAny<Booking>(), It.IsAny<decimal>()), Times.Never);
+            Assert.Empty(_booking.Changes);
+        }
+
         [Fact]
         public async Task CancelByStaffAsync_AlreadyCancelled_SaysSo()
         {

@@ -57,8 +57,11 @@
             @if (mode == Mode.View && !IsCancelled)
             {
                 <div class="d-flex flex-wrap gap-2 mt-4">
-                    <button type="button" class="btn btn-du" @onclick="StartChangeAsync" disabled="@isBusy">Wijzigen</button>
-                    <button type="button" class="btn btn-du-light text-danger" @onclick="StartCancelAsync" disabled="@isBusy">Annuleren</button>
+                    @if (CanChangeOrCancel)
+                    {
+                        <button type="button" class="btn btn-du" @onclick="StartChangeAsync" disabled="@isBusy">Wijzigen</button>
+                        <button type="button" class="btn btn-du-light text-danger" @onclick="StartCancelAsync" disabled="@isBusy">Annuleren</button>
+                    }
                     @if (reservation.Status == BookingStatuses.Ingecheckt)
                     {
                         <button type="button" class="btn btn-du" @onclick="StartCheckOut" disabled="@isBusy">Uitchecken</button>
@@ -274,6 +277,9 @@
     private string? successMessage;
 
     private bool IsCancelled => reservation?.Status == BookingStatuses.Geannuleerd;
+
+    // The API refuses these as well; once the guest is checked in or out, reception handles it at the desk.
+    private bool CanChangeOrCancel => reservation?.Status is not (BookingStatuses.Ingecheckt or BookingStatuses.Uitgecheckt);
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
