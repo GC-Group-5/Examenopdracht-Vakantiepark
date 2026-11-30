@@ -137,6 +137,8 @@ namespace Vakantiepark.UnitTests
                 Id = Guid.NewGuid(),
                 ArrivalTime = new TimeOnly(15, 0),
                 DepartureTime = new TimeOnly(10, 0),
+                CampingArrivalTime = new TimeOnly(13, 0),
+                CampingDepartureTime = new TimeOnly(11, 0),
                 HighSeasonMinimumNights = 7,
                 HighSeasonMaximumNights = 21,
                 MaximumNights = 42,

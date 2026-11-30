@@ -11,6 +11,9 @@ namespace Vakantiepark.Application.Validations.Park
             if (request.DepartureTime >= request.ArrivalTime)
                 throw new ArgumentException("De vertrektijd moet vóór de aankomsttijd liggen.");
 
+            if (request.CampingDepartureTime >= request.CampingArrivalTime)
+                throw new ArgumentException("De vertrektijd voor kampeerplaatsen moet vóór de aankomsttijd liggen.");
+
             if (request.HighSeasonMaximumNights < request.HighSeasonMinimumNights)
                 throw new ArgumentException("Het maximum verblijf in het hoogseizoen mag niet kleiner zijn dan het minimum.");
 
