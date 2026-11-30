@@ -79,6 +79,8 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal(new TimeOnly(15, 0), settings.ArrivalTime);
             Assert.Equal(new TimeOnly(10, 0), settings.DepartureTime);
+            Assert.Equal(new TimeOnly(13, 0), settings.CampingArrivalTime);
+            Assert.Equal(new TimeOnly(11, 0), settings.CampingDepartureTime);
             Assert.Equal(7, settings.HighSeasonMinimumNights);
             Assert.Equal(25m, settings.PetCleaningFee);
             Assert.Equal(250m, settings.SecurityDeposit);

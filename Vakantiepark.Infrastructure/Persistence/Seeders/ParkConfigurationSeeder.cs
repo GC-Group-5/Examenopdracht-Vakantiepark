@@ -68,6 +68,8 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             Id = Guid.NewGuid(),
             ArrivalTime = new TimeOnly(15, 0),
             DepartureTime = new TimeOnly(10, 0),
+            CampingArrivalTime = new TimeOnly(13, 0),
+            CampingDepartureTime = new TimeOnly(11, 0),
             HighSeasonMinimumNights = 7,
             PetCleaningFee = 25m,
             SecurityDeposit = 250m,

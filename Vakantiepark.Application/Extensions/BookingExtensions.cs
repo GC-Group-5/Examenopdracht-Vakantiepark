@@ -5,13 +5,14 @@ using Vakantiepark.Domain.Entities;
 using System.Security.Cryptography;
 using Vakantiepark.Application.Validations.Booking;
 using Vakantiepark.Shared.Constants;
+using Vakantiepark.Domain.Enums;
 
 namespace Vakantiepark.Application.Extensions
 {
     public static class BookingExtensions
     {
         // The main booker and every fellow traveller with a name become a BookingGuest.
-        public static Booking ToEntity(this CreateBookingRequest request, Guid accommodationUnitId, string bookingNumber, PriceSpecificationResponse price, ParkSettings settings)
+        public static Booking ToEntity(this CreateBookingRequest request, Guid accommodationUnitId, string bookingNumber, PriceSpecificationResponse price, ParkSettings settings, AccommodationCategory category)
             => new Booking()
             {
                 BookingNumber = bookingNumber,
@@ -21,8 +22,8 @@ namespace Vakantiepark.Application.Extensions
                 PhoneNumber = request.PhoneNumber.Trim(),
                 ArrivalDate = request.ArrivalDate,
                 DepartureDate = request.DepartureDate,
-                ArrivalTime = settings.ArrivalTime,
-                DepartureTime = settings.DepartureTime,
+                ArrivalTime = settings.GetArrivalTime(category),
+                DepartureTime = settings.GetDepartureTime(category),
                 FreeCancellationDaysBeforeArrival = settings.FreeCancellationDaysBeforeArrival,
                 NoRefundDaysBeforeArrival = settings.NoRefundDaysBeforeArrival,
                 NumberOfGuests = request.NumberOfGuests,
