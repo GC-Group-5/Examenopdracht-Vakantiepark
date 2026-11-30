@@ -52,7 +52,7 @@
                 <div class="row g-4">
                     <div class="col-lg-6">
                         <fieldset class="p-4 border rounded-4 bg-white h-100">
-                            <legend class="h5 float-none">Aankomst en vertrek</legend>
+                            <legend class="h5 float-none">Vakantiehuizen</legend>
                             <p class="small text-muted-du">Omdat gasten voor de vertrektijd weg zijn, mag een vertrekdag ook een aankomstdag zijn.</p>
                             <div class="row g-3">
                                 <div class="col-sm-6">
@@ -64,6 +64,24 @@
                                     <label class="form-label" for="departure-time">Vertrek voor</label>
                                     <InputDate id="departure-time" Type="InputDateType.Time" class="form-control" @bind-Value="settings.Rules.DepartureTime" />
                                     <ValidationMessage For="() => settings.Rules.DepartureTime" />
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="col-lg-6">
+                        <fieldset class="p-4 border rounded-4 bg-white h-100">
+                            <legend class="h5 float-none">Kampeerplaatsen</legend>
+                            <p class="small text-muted-du">Aankomst vanaf de ingestelde tijd; vertrek vóór de ingestelde tijd.</p>
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="camping-arrival-time">Aankomst vanaf</label>
+                                    <InputDate id="camping-arrival-time" Type="InputDateType.Time" class="form-control" @bind-Value="settings.Rules.CampingArrivalTime" />
+                                    <ValidationMessage For="() => settings.Rules.CampingArrivalTime" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="camping-departure-time">Vertrek voor</label>
+                                    <InputDate id="camping-departure-time" Type="InputDateType.Time" class="form-control" @bind-Value="settings.Rules.CampingDepartureTime" />
+                                    <ValidationMessage For="() => settings.Rules.CampingDepartureTime" />
                                 </div>
                             </div>
                         </fieldset>
