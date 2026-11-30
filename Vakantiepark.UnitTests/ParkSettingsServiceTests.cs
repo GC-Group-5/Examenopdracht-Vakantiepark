@@ -50,12 +50,16 @@ namespace Vakantiepark.UnitTests
             request.HighSeasonMinimumNights = 5;
             request.PetCleaningFee = 40m;
             request.SecurityDeposit = 300m;
+            request.CampingArrivalTime = new TimeOnly(14, 0);
+            request.CampingDepartureTime = new TimeOnly(12, 0);
 
             await _sut.UpdateAsync(request);
 
             Assert.Equal(5, _settings.HighSeasonMinimumNights);
             Assert.Equal(40m, _settings.PetCleaningFee);
             Assert.Equal(300m, _settings.SecurityDeposit);
+            Assert.Equal(new TimeOnly(14, 0), _settings.CampingArrivalTime);
+            Assert.Equal(new TimeOnly(12, 0), _settings.CampingDepartureTime);
             _settingsRepository.Verify(x => x.UpdateAsync(_settings), Times.Once);
         }
 
@@ -68,6 +72,18 @@ namespace Vakantiepark.UnitTests
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.UpdateAsync(request));
 
             Assert.Equal("De vertrektijd moet vóór de aankomsttijd liggen.", exception.Message);
+            _settingsRepository.Verify(x => x.UpdateAsync(It.IsAny<ParkSettings>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_CampingDepartureNotBeforeArrival_ThrowsArgumentExceptionAndSavesNothing()
+        {
+            UpdateParkSettingsRequest request = _settings.ToRequest();
+            request.CampingDepartureTime = new TimeOnly(14, 0);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.UpdateAsync(request));
+
+            Assert.Equal("De vertrektijd voor kampeerplaatsen moet vóór de aankomsttijd liggen.", exception.Message);
             _settingsRepository.Verify(x => x.UpdateAsync(It.IsAny<ParkSettings>()), Times.Never);
         }
 

@@ -92,8 +92,8 @@ namespace Vakantiepark.Application.Services
                 Zone = string.IsNullOrWhiteSpace(preferredZone) ? null : preferredZone.Trim(),
                 ArrivalDate = arrivalDate,
                 DepartureDate = departureDate,
-                ArrivalTime = settings.ArrivalTime,
-                DepartureTime = settings.DepartureTime,
+                ArrivalTime = settings.GetArrivalTime(type.Category),
+                DepartureTime = settings.GetDepartureTime(type.Category),
                 NumberOfGuests = filter.NumberOfGuests,
                 NumberOfChildrenUnder12 = numberOfChildrenUnder12,
                 MaxPersons = candidateUnits.Max(unit => unit.MaxPersons),
@@ -133,7 +133,7 @@ namespace Vakantiepark.Application.Services
             // The database then refuses this booking, and the next free unit is tried.
             foreach (Accommodation unit in candidates)
             {
-                Booking booking = request.ToEntity(unit.Id, bookingNumber, price, settings);
+                Booking booking = request.ToEntity(unit.Id, bookingNumber, price, settings, type.Category);
 
                 if (await BookingRepository.TryAddAsync(booking))
                 {
