@@ -37,13 +37,18 @@
                 </div>
 
                 <h2 class="h5 mt-4 mb-3">Tijd op @selectedDay.ToString("dddd d MMMM")</h2>
-                <LoadState TValue="List<SwimSlotResponse>" Value="slots" ErrorMessage="@slotsError" IsEmpty="value => value.Count == 0" Context="daySlots"
+                @if (successMessage is not null)
+                {
+                    <div class="alert alert-success" role="status">@successMessage</div>
+                }
+
+                <LoadState TValue="SwimDayResponse" Value="swimDay" ErrorMessage="@slotsError" IsEmpty="value => value.Slots.Count == 0" Context="slotDay"
                            EmptyMessage="Op deze dag zijn geen zwemmomenten meer." LoadingText="De zwemmomenten worden opgehaald…">
                     <div class="swim-slots" role="group" aria-label="Kies een tijd">
-                        @foreach (SwimSlotResponse slot in daySlots)
+                        @foreach (SwimSlotResponse slot in slotDay.Slots)
                         {
                             <button type="button" class="swim-slot @(slot.Id == selectedSlotId ? "active" : null)" disabled="@slot.IsFull"
-                                    aria-pressed="@(slot.Id == selectedSlotId)" @onclick="() => selectedSlotId = slot.Id">
+                                    aria-pressed="@(slot.Id == selectedSlotId)" @onclick="() => SelectSlot(slot.Id)">
                                 <span class="swim-slot-time">@slot.StartTime.ToString("HH:mm") – @slot.EndTime.ToString("HH:mm")</span>
                                 @if (slot.IsFull)
                                 {
@@ -56,6 +61,35 @@
                             </button>
                         }
                     </div>
+
+                    @* US-23: per day the party may reserve as many places as there are guests, spread over the slots. *@
+                    @if (SelectedSlot(slotDay) is SwimSlotResponse chosen)
+                    {
+                        <div class="border rounded-4 bg-white p-4 mt-4">
+                            <h2 class="h5 mb-1">Reserveren om @chosen.StartTime.ToString(DateFormats.Time) – @chosen.EndTime.ToString(DateFormats.Time)</h2>
+                            @if (slotDay.PlacesLeftForBooking == 0)
+                            {
+                                <p class="text-muted-du mb-0">Je hebt op deze dag al voor je hele gezelschap gereserveerd.</p>
+                            }
+                            else
+                            {
+                                <p class="text-muted-du small">Je kunt op deze dag nog @PeopleLabel(slotDay.PlacesLeftForBooking) laten zwemmen, verdeeld over de tijden die je wilt.</p>
+                                <EditForm Model="reservation" OnValidSubmit="ReserveAsync">
+                                    <DataAnnotationsValidator />
+                                    <label class="form-label fw-semibold" for="swim-people">Aantal personen</label>
+                                    <div class="d-flex flex-wrap gap-3 align-items-start">
+                                        <InputNumber id="swim-people" class="form-control swim-people" min="1" max="@MaxPeople(slotDay, chosen)" @bind-Value="reservation.NumberOfPeople" />
+                                        <button type="submit" class="btn btn-du" disabled="@isReserving">@(isReserving ? "Bezig met reserveren…" : "Reserveren")</button>
+                                    </div>
+                                    <ValidationMessage For="() => reservation.NumberOfPeople" />
+                                </EditForm>
+                            }
+                            @if (reserveError is not null)
+                            {
+                                <div class="alert alert-danger mt-3 mb-0" role="alert">@reserveError</div>
+                            }
+                        </div>
+                    }
                 </LoadState>
             </LoadState>
         }
@@ -72,9 +106,13 @@
     private List<DateOnly>? days;
     private string? daysError;
     private DateOnly selectedDay;
-    private List<SwimSlotResponse>? slots;
+    private SwimDayResponse? swimDay;
     private string? slotsError;
     private Guid? selectedSlotId;
+    private CreateSwimReservationRequest reservation = new CreateSwimReservationRequest() { NumberOfPeople = 1 };
+    private bool isReserving;
+    private string? reserveError;
+    private string? successMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -95,13 +133,57 @@
     {
         selectedDay = day;
         selectedSlotId = null;
-        slots = null;
+        swimDay = null;
         slotsError = null;
+        reserveError = null;
+        successMessage = null;
 
-        ApiResponse<List<SwimSlotResponse>> response = await SwimSlotService.GetByDateAsync(day);
-        slots = response.Succeeded ? response.Value ?? [] : null;
+        ApiResponse<SwimDayResponse> response = await SwimSlotService.GetByDateAsync(day);
+        swimDay = response.Succeeded ? response.Value : null;
         slotsError = response.Succeeded ? null : response.Message ?? LoadFailedMessage;
     }
+
+    private void SelectSlot(Guid slotId)
+    {
+        selectedSlotId = slotId;
+        reservation = new CreateSwimReservationRequest() { NumberOfPeople = 1 };
+        reserveError = null;
+        successMessage = null;
+    }
+
+    // The answer is the day again, so the free places are up to date straight after reserving.
+    private async Task ReserveAsync()
+    {
+        if (selectedSlotId is not Guid slotId || swimDay is null)
+            return;
+
+        SwimSlotResponse? chosen = SelectedSlot(swimDay);
+        isReserving = true;
+        reserveError = null;
+
+        ApiResponse<SwimDayResponse> response = await SwimSlotService.ReserveAsync(slotId, reservation);
+
+        isReserving = false;
+        if (!response.Succeeded || response.Value is null)
+        {
+            reserveError = response.Message ?? "Het reserveren is niet gelukt. Probeer het opnieuw.";
+            return;
+        }
+
+        successMessage = $"Gereserveerd: {PeopleLabel(reservation.NumberOfPeople)} om {chosen?.StartTime.ToString(DateFormats.Time)} – {chosen?.EndTime.ToString(DateFormats.Time)}.";
+        swimDay = response.Value;
+        selectedSlotId = null;
+    }
+
+    private SwimSlotResponse? SelectedSlot(SwimDayResponse day)
+        => day.Slots.FirstOrDefault(slot => slot.Id == selectedSlotId && !slot.IsFull);
+
+    // Not more than the slot has left, and not more than the party may still reserve that day.
+    private static int MaxPeople(SwimDayResponse day, SwimSlotResponse slot)
+        => Math.Min(day.PlacesLeftForBooking, slot.RemainingPlaces);
+
+    private static string PeopleLabel(int numberOfPeople)
+        => numberOfPeople == 1 ? "1 persoon" : $"{numberOfPeople} personen";
 
     private static string PlacesLabel(int remainingPlaces)
         => remainingPlaces == 1 ? "Nog 1 plek" : $"Nog {remainingPlaces} plekken";

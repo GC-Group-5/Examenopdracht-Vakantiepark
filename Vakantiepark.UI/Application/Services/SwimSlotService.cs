@@ -17,7 +17,10 @@ namespace Vakantiepark.UI.Application.Services
         public async Task<ApiResponse<List<DateOnly>>> GetDaysAsync()
             => await HttpService.GetAsync<List<DateOnly>>("/SwimSlot/Days");
 
-        public async Task<ApiResponse<List<SwimSlotResponse>>> GetByDateAsync(DateOnly date)
-            => await HttpService.GetAsync<List<SwimSlotResponse>>($"/SwimSlot?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        public async Task<ApiResponse<SwimDayResponse>> GetByDateAsync(DateOnly date)
+            => await HttpService.GetAsync<SwimDayResponse>($"/SwimSlot?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+
+        public async Task<ApiResponse<SwimDayResponse>> ReserveAsync(Guid swimSlotId, CreateSwimReservationRequest request)
+            => await HttpService.PostAsync<SwimDayResponse, CreateSwimReservationRequest>($"/SwimSlot/{swimSlotId}/Reservations", request);
     }
 }

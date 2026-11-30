@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Vakantiepark.API.Extensions;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Shared.Constants;
 using Vakantiepark.Shared.DTOs;
@@ -35,9 +36,19 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetByDateAsync([FromQuery] DateOnly date)
         {
             if (!Guid.TryParse(User.FindFirstValue(ClaimNames.BookingId), out Guid bookingId))
-                return Unauthorized(ApiResponse<List<SwimSlotResponse>>.Fail());
+                return Unauthorized(ApiResponse<SwimDayResponse>.Fail());
 
             return await RunAsync(() => SwimSlotService.GetByDateAsync(bookingId, date));
+        }
+
+        // US-23: the booking comes from the token, never from the request, so a guest only reserves for his own stay.
+        [HttpPost("{id:guid}/Reservations")]
+        public async Task<IActionResult> ReserveAsync(Guid id, CreateSwimReservationRequest request)
+        {
+            if (User.GetBookingId() is not Guid bookingId)
+                return Unauthorized(ApiResponse<SwimDayResponse>.Fail());
+
+            return await RunAsync(() => SwimSlotService.ReserveAsync(bookingId, id, request), "Je zwemmoment is gereserveerd.");
         }
     }
 }

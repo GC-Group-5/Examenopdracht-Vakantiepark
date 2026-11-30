@@ -5,6 +5,9 @@ namespace Vakantiepark.Application.Interfaces
     public interface ISwimSlotService
     {
         Task<List<DateOnly>> GetDaysAsync(Guid bookingId);
-        Task<List<SwimSlotResponse>> GetByDateAsync(Guid bookingId, DateOnly date);
+        Task<SwimDayResponse> GetByDateAsync(Guid bookingId, DateOnly date);
+
+        // US-23: returns the day again, so the guest sees the new free places straight away.
+        Task<SwimDayResponse> ReserveAsync(Guid bookingId, Guid swimSlotId, CreateSwimReservationRequest request);
     }
 }
