@@ -72,6 +72,38 @@ namespace Vakantiepark.IntegrationTests
             Assert.NotNull(saved?.FinishedAt);
         }
 
+        [Fact]
+        public async Task GetFinishedBetweenAsync_OnlyFinishedInThePeriodNewestFirst()
+        {
+            Accommodation unit = await CreateUnitAsync();
+            User cleaner = await CreateCleanerAsync();
+            DateTime periodStart = new DateTime(2031, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+            Booking older = TestData.CreateBooking(unit.Id, new DateOnly(2031, 2, 20), new DateOnly(2031, 3, 2));
+            Booking newer = TestData.CreateBooking(unit.Id, new DateOnly(2031, 3, 2), new DateOnly(2031, 3, 5));
+            Booking busy = TestData.CreateBooking(unit.Id, new DateOnly(2031, 3, 5), new DateOnly(2031, 3, 8));
+            Booking before = TestData.CreateBooking(unit.Id, new DateOnly(2031, 2, 10), new DateOnly(2031, 2, 15));
+            await SaveAsync(older, newer, busy, before);
+            await SaveAsync(
+                Finished(CreateCleaning(older, unit, cleaner), periodStart.AddDays(1)),
+                Finished(CreateCleaning(newer, unit, cleaner), periodStart.AddDays(4)),
+                CreateCleaning(busy, unit, cleaner),
+                Finished(CreateCleaning(before, unit, cleaner), periodStart.AddDays(-14)));
+
+            await using ApplicationDBContext context = Database.CreateContext();
+            List<Cleaning> cleanings = await new CleaningRepository(context).GetFinishedBetweenAsync(periodStart, periodStart.AddDays(10));
+
+            Assert.Equal(new List<Guid>() { newer.Id, older.Id }, cleanings.Select(cleaning => cleaning.BookingId).ToList());
+            Assert.All(cleanings, cleaning => Assert.Equal(unit.Code, cleaning.AccommodationUnit.Code));
+            Assert.All(cleanings, cleaning => Assert.Equal(cleaner.FullName, cleaning.User?.FullName));
+        }
+
+        private static Cleaning Finished(Cleaning cleaning, DateTime finishedAt)
+        {
+            cleaning.Status = CleaningStatus.Clean;
+            cleaning.FinishedAt = finishedAt;
+            return cleaning;
+        }
+
         private static Cleaning CreateCleaning(Booking booking, Accommodation unit, User cleaner)
             => new Cleaning()
             {

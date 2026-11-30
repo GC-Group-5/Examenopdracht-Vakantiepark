@@ -10,6 +10,9 @@ namespace Vakantiepark.Application.Services
     // US-32: which units become empty on a day and how far their cleaning is.
     public class CleaningService : ICleaningService
     {
+        // The history shows the last month unless the cleaner picks other dates.
+        public const int DefaultHistoryDays = 30;
+
         private readonly IBookingRepository BookingRepository;
         private readonly ICleaningRepository CleaningRepository;
         private readonly TimeProvider TimeProvider;
@@ -47,6 +50,23 @@ namespace Vakantiepark.Application.Services
                         unitsWithArrivals.Contains(booking.AccommodationUnitId)))
                     .ToList(),
             };
+        }
+
+        public async Task<List<CleaningHistoryItemResponse>> GetHistoryAsync(DateOnly? from, DateOnly? to)
+        {
+            DateOnly lastDay = to ?? TimeProvider.GetToday();
+            DateOnly firstDay = from ?? lastDay.AddDays(-DefaultHistoryDays);
+            if (firstDay > lastDay)
+            {
+                throw new ArgumentException("De begindatum mag niet na de einddatum liggen.");
+            }
+
+            // The last day counts in full, so the period runs until the start of the next day.
+            List<Cleaning> cleanings = await CleaningRepository.GetFinishedBetweenAsync(
+                firstDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                lastDay.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+
+            return cleanings.Select(cleaning => cleaning.ToHistoryItem()).ToList();
         }
 
         public async Task StartAsync(Guid bookingId, Guid userId)

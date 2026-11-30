@@ -10,5 +10,8 @@ namespace Vakantiepark.Application.Interfaces
         // The cleaner marks a unit as busy, and later as done. Both store who did it.
         Task StartAsync(Guid bookingId, Guid userId);
         Task FinishAsync(Guid bookingId, Guid userId);
+
+        // Who cleaned which unit and when. Without dates the last 30 days up to today.
+        Task<List<CleaningHistoryItemResponse>> GetHistoryAsync(DateOnly? from, DateOnly? to);
     }
 }

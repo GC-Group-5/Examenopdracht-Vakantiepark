@@ -21,6 +21,17 @@ namespace Vakantiepark.Application.Extensions
                 FinishedAt = cleaning?.FinishedAt,
             };
 
+        // Needs AccommodationUnit with Type and Zone, and User loaded.
+        public static CleaningHistoryItemResponse ToHistoryItem(this Cleaning cleaning)
+            => new CleaningHistoryItemResponse()
+            {
+                UnitCode = cleaning.AccommodationUnit.Code,
+                TypeName = cleaning.AccommodationUnit.Type.Name,
+                Zone = cleaning.AccommodationUnit.Zone.Name,
+                CleanedBy = cleaning.User?.FullName ?? string.Empty,
+                FinishedAt = cleaning.FinishedAt ?? DateTime.MinValue,
+            };
+
         public static string ToText(this CleaningStatus status) => status switch
         {
             CleaningStatus.InProgress => CleaningStatuses.Bezig,

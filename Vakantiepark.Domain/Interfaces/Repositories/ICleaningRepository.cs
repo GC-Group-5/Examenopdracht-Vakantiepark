@@ -9,5 +9,8 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
 
         // Tracked and with the cleaner, so starting or finishing can say who is already busy.
         Task<Cleaning?> GetByBookingIdAsync(Guid bookingId);
+
+        // The finished cleanings in this period, newest first, with unit, type, zone and cleaner.
+        Task<List<Cleaning>> GetFinishedBetweenAsync(DateTime from, DateTime until);
     }
 }

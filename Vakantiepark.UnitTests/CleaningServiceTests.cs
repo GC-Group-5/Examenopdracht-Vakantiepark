@@ -204,6 +204,56 @@ namespace Vakantiepark.UnitTests
             await Assert.ThrowsAsync<ArgumentException>(() => _sut.FinishAsync(departure.Id, CleanerId));
         }
 
+        [Fact]
+        public async Task GetHistoryAsync_NoDates_AsksForTheLast30DaysIncludingToday()
+        {
+            DateTime? usedFrom = null;
+            DateTime? usedUntil = null;
+            _cleaningRepository
+                .Setup(x => x.GetFinishedBetweenAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+                .Callback<DateTime, DateTime>((from, until) => { usedFrom = from; usedUntil = until; })
+                .ReturnsAsync(new List<Cleaning>());
+
+            await _sut.GetHistoryAsync(null, null);
+
+            Assert.Equal(Today.AddDays(-CleaningService.DefaultHistoryDays).ToDateTime(TimeOnly.MinValue), usedFrom);
+            Assert.Equal(Today.AddDays(1).ToDateTime(TimeOnly.MinValue), usedUntil);
+        }
+
+        [Fact]
+        public async Task GetHistoryAsync_FromAfterTo_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => _sut.GetHistoryAsync(Today, Today.AddDays(-1)));
+        }
+
+        [Fact]
+        public async Task GetHistoryAsync_ShowsUnitCleanerAndTime()
+        {
+            Accommodation unit = Unit("BRK4-001", "Bosrand");
+            DateTime finishedAt = Today.ToDateTime(new TimeOnly(11, 30));
+            _cleaningRepository
+                .Setup(x => x.GetFinishedBetweenAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+                .ReturnsAsync(new List<Cleaning>()
+                {
+                    new Cleaning()
+                    {
+                        Status = CleaningStatus.Clean,
+                        FinishedAt = finishedAt,
+                        AccommodationUnit = unit,
+                        User = TestData.CreateUser(user => user.FullName = "Sam Schoonmaker"),
+                    },
+                });
+
+            List<CleaningHistoryItemResponse> history = await _sut.GetHistoryAsync(null, null);
+
+            CleaningHistoryItemResponse item = Assert.Single(history);
+            Assert.Equal("BRK4-001", item.UnitCode);
+            Assert.Equal("Berk 4", item.TypeName);
+            Assert.Equal("Bosrand", item.Zone);
+            Assert.Equal("Sam Schoonmaker", item.CleanedBy);
+            Assert.Equal(finishedAt, item.FinishedAt);
+        }
+
         private Booking ReturnBooking(Booking booking)
         {
             _bookingRepository.Setup(x => x.GetByIdAsync(booking.Id)).ReturnsAsync(booking);

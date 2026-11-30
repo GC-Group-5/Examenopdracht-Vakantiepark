@@ -9,5 +9,6 @@ namespace Vakantiepark.UI.Application.Interfaces
         Task<ApiResponse<CleaningDayResponse>> GetDayAsync(DateOnly date);
         Task<ApiResponse<object>> StartAsync(Guid bookingId);
         Task<ApiResponse<object>> FinishAsync(Guid bookingId);
+        Task<ApiResponse<List<CleaningHistoryItemResponse>>> GetHistoryAsync(DateOnly from, DateOnly to);
     }
 }

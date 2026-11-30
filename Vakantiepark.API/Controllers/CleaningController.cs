@@ -24,6 +24,11 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetDayAsync([FromQuery] DateOnly? date)
             => await RunAsync(() => CleaningService.GetDayAsync(date));
 
+        // Without dates the last 30 days up to today.
+        [HttpGet("History")]
+        public async Task<IActionResult> GetHistoryAsync([FromQuery] DateOnly? from, [FromQuery] DateOnly? to)
+            => await RunAsync(() => CleaningService.GetHistoryAsync(from, to));
+
         [HttpPost("{bookingId:guid}/Start")]
         public async Task<IActionResult> StartAsync(Guid bookingId)
             => await RunAsync(() => CleaningService.StartAsync(bookingId, GetCleanerId()), "Schoonmaak gestart.");
