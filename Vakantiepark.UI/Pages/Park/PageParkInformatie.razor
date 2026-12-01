@@ -98,6 +98,8 @@
         await LoadAsync();
     }
 
+    // The stored information is only shown when the server cannot be reached; an error from a server that does
+    // answer is shown as an error, never as "offline".
     private async Task LoadAsync()
     {
         ApiResponse<List<ParkFacilityResponse>> response = await ParkFacilityService.GetAllAsync();
@@ -110,7 +112,9 @@
             return;
         }
 
-        SavedValue<List<ParkFacilityResponse>>? saved = await OfflineStorage.GetAsync<List<ParkFacilityResponse>>(OfflineKey);
+        SavedValue<List<ParkFacilityResponse>>? saved = ConnectionState.IsOnline
+            ? null
+            : await OfflineStorage.GetAsync<List<ParkFacilityResponse>>(OfflineKey);
         facilities = saved?.Value;
         savedAt = saved?.SavedAt;
         errorMessage = saved is null ? response.Message ?? LoadFailedMessage : null;
