@@ -60,6 +60,14 @@ namespace Vakantiepark.Application.Services
             response.CancellationFee = booking.CancellationFee;
             response.KeysReturned = booking.KeysReturned;
             response.SecurityDepositReturned = booking.SecurityDepositReturned;
+            response.TravellerDetailsComplete = CheckInPolicy.HasAllTravellerDetails(booking);
+            if (CheckInPolicy.IsBeforeCheckIn(booking))
+            {
+                bool unitClean = await CheckInPolicy.IsUnitCleanAsync(booking, today, BookingRepository, CleaningRepository);
+                response.CheckInOpenPoints = CheckInPolicy.OpenPoints(booking, unitClean);
+                response.CanCheckIn = CheckInPolicy.CanCheckIn(booking, today);
+            }
+
             response.Payments = booking.Payments
                 .Where(payment => payment.DeletedAt is null)
                 .OrderByDescending(payment => payment.PaidOn)

@@ -18,6 +18,13 @@ namespace Vakantiepark.Shared.DTOs.Reservations
         public string? CleanedBy { get; set; }
         public DateTime? CleanedAt { get; set; }
 
+        // US-48: what still has to happen before check-in; empty when everything is ready.
+        public bool CanCheckIn { get; set; }
+        public List<string> CheckInOpenPoints { get; set; } = [];
+
+        // The remainder can only be paid once every person's name and birth date is known.
+        public bool TravellerDetailsComplete { get; set; }
+
         // US-47: newest first.
         public List<PaymentResponse> Payments { get; set; } = [];
 
