@@ -26,7 +26,8 @@
 
 @code {
     // US-56: the installed app is the guest app. It only shows these pages; the website in a browser shows them all.
-    private static readonly string[] InstalledAppPages = ["mijn-boeking", "parkinformatie", "zwemmen"];
+    // The staff pages stay reachable, so staff and cleaners can work from the app on their phone; they check the role themselves.
+    private static readonly string[] InstalledAppPages = ["mijn-boeking", "parkinformatie", "zwemmen", "beheer"];
 
     private bool isInstalledApp;
 
