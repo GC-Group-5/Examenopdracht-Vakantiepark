@@ -292,6 +292,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("deposit");
 
+                    b.Property<DateOnly>("DepositDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("deposit_due_date");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -301,6 +305,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Property<int?>("FreeCancellationDaysBeforeArrival")
                         .HasColumnType("integer")
                         .HasColumnName("free_cancellation_days_before_arrival");
+
+                    b.Property<bool>("KeysReturned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("keys_returned");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -340,8 +348,15 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("security_deposit");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer")
+                    b.Property<decimal?>("SecurityDepositReturned")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("security_deposit_returned");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
                     b.Property<decimal>("TotalPrice")
@@ -375,6 +390,9 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.HasIndex("BookingNumber")
                         .IsUnique()
                         .HasDatabaseName("ix_bookings_booking_number");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_bookings_status");
 
                     b.ToTable("bookings", (string)null);
                 });
@@ -453,6 +471,67 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_booking_guests_booking_id");
 
                     b.ToTable("booking_guests", (string)null);
+                });
+
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.Cleaning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccommodationUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accommodation_unit_id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cleanings");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cleanings_booking_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_cleanings_user_id");
+
+                    b.HasIndex("AccommodationUnitId", "FinishedAt")
+                        .HasDatabaseName("ix_cleanings_accommodation_unit_id_finished_at");
+
+                    b.ToTable("cleanings", (string)null);
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.Feature", b =>
@@ -689,6 +768,18 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("arrival_time");
 
+                    b.Property<string>("BankAccountName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_account_name");
+
+                    b.Property<string>("BankAccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)")
+                        .HasColumnName("bank_account_number");
+
                     b.Property<TimeOnly>("CampingArrivalTime")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("time without time zone")
@@ -712,6 +803,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly>("DepartureTime")
                         .HasColumnType("time without time zone")
                         .HasColumnName("departure_time");
+
+                    b.Property<int>("DepositDueDaysBeforeArrival")
+                        .HasColumnType("integer")
+                        .HasColumnName("deposit_due_days_before_arrival");
 
                     b.Property<decimal>("DepositPercentage")
                         .HasPrecision(5, 2)
@@ -772,6 +867,65 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasName("pk_park_settings");
 
                     b.ToTable("park_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date")
+                        .HasColumnName("paid_on");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("BookingId")
+                        .HasDatabaseName("ix_payments_booking_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_payments_user_id");
+
+                    b.ToTable("payments", (string)null);
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.Season", b =>
@@ -1232,6 +1386,35 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Navigation("Booking");
                 });
 
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.Cleaning", b =>
+                {
+                    b.HasOne("Vakantiepark.Domain.Entities.Accommodation", "AccommodationUnit")
+                        .WithMany()
+                        .HasForeignKey("AccommodationUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cleanings_accommodations_accommodation_unit_id");
+
+                    b.HasOne("Vakantiepark.Domain.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cleanings_bookings_booking_id");
+
+                    b.HasOne("Vakantiepark.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cleanings_users_user_id");
+
+                    b.Navigation("AccommodationUnit");
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Vakantiepark.Domain.Entities.FeatureOption", b =>
                 {
                     b.HasOne("Vakantiepark.Domain.Entities.Feature", "Feature")
@@ -1254,6 +1437,27 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_maintenance_periods_accommodations_accommodation_unit_id");
 
                     b.Navigation("AccommodationUnit");
+                });
+
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.Payment", b =>
+                {
+                    b.HasOne("Vakantiepark.Domain.Entities.Booking", "Booking")
+                        .WithMany("Payments")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_bookings_booking_id");
+
+                    b.HasOne("Vakantiepark.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_users_user_id");
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.SwimReservation", b =>
@@ -1308,6 +1512,8 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Navigation("Changes");
 
                     b.Navigation("Guests");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.Feature", b =>

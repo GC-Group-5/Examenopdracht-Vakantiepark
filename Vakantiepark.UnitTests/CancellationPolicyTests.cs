@@ -84,6 +84,7 @@ namespace Vakantiepark.UnitTests
         public void CanChange_AfterDepositIsPaid_IsRefused()
         {
             Booking booking = CreateBooking(60);
+            booking.Status = BookingState.Confirmed;
 
             Assert.False(CancellationPolicy.CanChange(booking));
         }

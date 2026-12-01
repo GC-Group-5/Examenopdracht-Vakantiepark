@@ -30,6 +30,9 @@ namespace Vakantiepark.UnitTests
         private readonly Accommodation _secondUnit = TestData.CreateAccommodation("EL6-002", "Bosrand");
         private readonly BookingService _sut;
 
+        // The service runs on a FixedTimeProvider set to now, so this is its today.
+        private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
+
         public BookingServiceTests()
         {
             _accommodationTypeRepository
@@ -88,37 +91,34 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public async Task ConfirmDepositAsync_UsesBookingNumberAndConfirmsBooking()
+        public async Task CreateAsync_BookedMoreThanThirtyDaysAhead_AwaitsTheDepositUntilSevenDaysBeforeArrival()
         {
-            Booking booking = TestData.CreateBooking(DateOnly.FromDateTime(DateTime.UtcNow), x => x.Status = BookingState.AwaitingDeposit);
-            _bookingRepository.Setup(x => x.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
+            CreateBookingRequest request = TestData.CreateNewBookingRequest(r =>
+            {
+                r.ArrivalDate = Today().AddDays(60);
+                r.DepartureDate = Today().AddDays(67);
+            });
 
-            await _sut.ConfirmDepositAsync($" {booking.BookingNumber.ToLowerInvariant()} ");
+            await _sut.CreateAsync(request);
 
-            Assert.Equal(BookingState.Confirmed, booking.Status);
-            _bookingRepository.Verify(x => x.GetByBookingNumberAsync(booking.BookingNumber), Times.Once);
-            _bookingRepository.Verify(x => x.UpdateAsync(booking), Times.Once);
+            Assert.NotNull(_savedBooking);
+            Assert.Equal(BookingState.AwaitingDeposit, _savedBooking.Status);
+            Assert.Equal(Today().AddDays(53), _savedBooking.DepositDueDate);
         }
 
         [Fact]
-        public async Task ConfirmDepositAsync_UnknownBookingNumber_ThrowsNotFound()
+        public async Task CreateAsync_BookedWithinThirtyDays_DepositIsDueToday()
         {
-            _bookingRepository.Setup(x => x.GetByBookingNumberAsync("UNKNOWN")).ReturnsAsync((Booking?)null);
+            CreateBookingRequest request = TestData.CreateNewBookingRequest(r =>
+            {
+                r.ArrivalDate = Today().AddDays(10);
+                r.DepartureDate = Today().AddDays(17);
+            });
 
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.ConfirmDepositAsync("UNKNOWN"));
+            await _sut.CreateAsync(request);
 
-            _bookingRepository.Verify(x => x.UpdateAsync(It.IsAny<Booking>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task ConfirmDepositAsync_BookingAlreadyConfirmed_ThrowsAndDoesNotSave()
-        {
-            Booking booking = TestData.CreateBooking(DateOnly.FromDateTime(DateTime.UtcNow), x => x.Status = BookingState.Confirmed);
-            _bookingRepository.Setup(x => x.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
-
-            await Assert.ThrowsAsync<ArgumentException>(() => _sut.ConfirmDepositAsync(booking.BookingNumber));
-
-            _bookingRepository.Verify(x => x.UpdateAsync(It.IsAny<Booking>()), Times.Never);
+            Assert.NotNull(_savedBooking);
+            Assert.Equal(Today(), _savedBooking.DepositDueDate);
         }
 
         [Fact]

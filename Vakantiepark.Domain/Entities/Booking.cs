@@ -1,5 +1,5 @@
-using Vakantiepark.Domain.Interfaces;
 using Vakantiepark.Domain.Enums;
+using Vakantiepark.Domain.Interfaces;
 
 namespace Vakantiepark.Domain.Entities
 {
@@ -7,7 +7,6 @@ namespace Vakantiepark.Domain.Entities
     {
         public Guid Id { get; set; }
         public string BookingNumber { get; set; } = string.Empty;
-        public BookingState Status { get; set; } = BookingState.Confirmed;
 
         // Secret, unguessable key in the personal link to "Mijn boeking" in the confirmation email.
         public string AccessToken { get; set; } = string.Empty;
@@ -42,6 +41,16 @@ namespace Vakantiepark.Domain.Entities
         public decimal? CancellationFee { get; set; }
         public decimal SecurityDeposit { get; set; }
 
+        // US-49: set when reception checks the guest out. Empty until then.
+        public bool KeysReturned { get; set; }
+        public decimal? SecurityDepositReturned { get; set; }
+
+        // US-46: a new booking waits for its deposit; staff move it on (paid, checked in, checked out).
+        public BookingState Status { get; set; } = BookingState.AwaitingDeposit;
+
+        // Arrival minus the free-cancellation term, or the booking date when that is already past.
+        public DateOnly DepositDueDate { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }
@@ -53,5 +62,6 @@ namespace Vakantiepark.Domain.Entities
         public Accommodation AccommodationUnit { get; set; } = null!;
         public List<BookingGuest> Guests { get; set; } = [];
         public List<BookingChange> Changes { get; set; } = [];
+        public List<Payment> Payments { get; set; } = [];
     }
 }

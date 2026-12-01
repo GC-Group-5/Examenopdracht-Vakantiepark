@@ -9,6 +9,18 @@ namespace Vakantiepark.Shared.DTOs.Reservations
         public string UnitCode { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
 
+        // US-49: filled once the guest is checked out.
+        public bool KeysReturned { get; set; }
+        public decimal? SecurityDepositReturned { get; set; }
+
+        // US-32: empty until the guests leave; afterwards how far the cleaning of the unit is.
+        public string? CleaningStatus { get; set; }
+        public string? CleanedBy { get; set; }
+        public DateTime? CleanedAt { get; set; }
+
+        // US-47: newest first.
+        public List<PaymentResponse> Payments { get; set; } = [];
+
         // Newest first (US-14).
         public List<BookingChangeResponse> Changes { get; set; } = [];
     }

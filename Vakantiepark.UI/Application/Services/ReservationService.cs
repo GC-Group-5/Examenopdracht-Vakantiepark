@@ -58,5 +58,11 @@ namespace Vakantiepark.UI.Application.Services
 
         public async Task<ApiResponse<ReservationDetailResponse>> CancelAsync(Guid id, StaffCancelBookingRequest request)
             => await HttpService.PostAsync<ReservationDetailResponse, StaffCancelBookingRequest>($"/Reservations/{id}/Cancel", request);
+
+        public async Task<ApiResponse<ReservationDetailResponse>> CheckOutAsync(Guid id, StaffCheckOutRequest request)
+            => await HttpService.PostAsync<ReservationDetailResponse, StaffCheckOutRequest>($"/Reservations/{id}/CheckOut", request);
+
+        public async Task<ApiResponse<ReservationDetailResponse>> RecordPaymentAsync(Guid id, RecordPaymentRequest request)
+            => await HttpService.PostAsync<ReservationDetailResponse, RecordPaymentRequest>($"/Reservations/{id}/Payments", request);
     }
 }
