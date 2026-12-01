@@ -83,6 +83,9 @@
                 <h3 class="h5 mt-4 mb-3">Prijsspecificatie</h3>
                 <PriceSpecification Price="booking.ToPriceSpecification()" NumberOfNights="StayLabels.NumberOfNights(booking.ArrivalDate, booking.DepartureDate)" CancellationFee="booking.CancellationFee" />
 
+                <h3 class="h5 mt-4 mb-3">Betalingen</h3>
+                <PaymentSummary Booking="booking" />
+
                 @if (booking.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat)
                 {
                     <div class="mt-4">
