@@ -22,6 +22,7 @@
                 <li class="nav-item"><NavLink class="nav-link" href="mijn-boeking">Mijn boeking</NavLink></li>
                 <AuthorizeView Roles="@Roles.Staff">
                     <li class="nav-item"><NavLink class="nav-link" href="beheer" Match="NavLinkMatch.All">Beheer</NavLink></li>
+                    <li class="nav-item"><NavLink class="nav-link" href="beheer/zwembad">Zwembadbeheer</NavLink></li>
                 </AuthorizeView>
                 <AuthorizeView Roles="@Roles.CleanerPageAccess">
                     <li class="nav-item"><NavLink class="nav-link" href="beheer/schoonmaak">Schoonmaak</NavLink></li>
