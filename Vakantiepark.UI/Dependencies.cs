@@ -51,6 +51,8 @@ namespace Vakantiepark.UI
             services.AddScoped<IParkFacilityService, ParkFacilityService>();
             services.AddScoped<IOccupancyService, OccupancyService>();
             services.AddScoped<IParkSettingsService, ParkSettingsService>();
+            services.AddScoped<ICleaningService, CleaningService>();
+            services.AddScoped<ISwimSlotService, SwimSlotService>();
             services.AddSingleton(TimeProvider.System);
 
             return services;
