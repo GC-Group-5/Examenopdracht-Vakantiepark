@@ -3,7 +3,7 @@
 
 <nav class="navbar navbar-expand-lg sticky-top py-2" aria-label="Hoofdmenu">
     <div class="container">
-        <a class="navbar-brand" href="">
+        <a class="navbar-brand" href="@(InstalledApp ? "mijn-boeking" : "")">
             <img src="img/logo.webp" alt="@($"{ParkInfo.Name}, naar de homepage")" width="70" height="68" />
         </a>
 
@@ -15,24 +15,46 @@
 
         <div class="collapse navbar-collapse @(isOpen ? "show" : null)" id="hoofdmenu">
             <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
-                <li class="nav-item"><NavLink class="nav-link" href="" Match="NavLinkMatch.All">Home</NavLink></li>
-                <li class="nav-item"><NavLink class="nav-link" href="accommodaties">Verblijven</NavLink></li>
-                <li class="nav-item"><NavLink class="nav-link" href="zwembad">Zwembad</NavLink></li>
-                <li class="nav-item"><NavLink class="nav-link" href="contact">Contact</NavLink></li>
+                @if (!InstalledApp)
+                {
+                    <li class="nav-item"><NavLink class="nav-link" href="" Match="NavLinkMatch.All">Home</NavLink></li>
+                    <li class="nav-item"><NavLink class="nav-link" href="accommodaties">Verblijven</NavLink></li>
+                    <li class="nav-item"><NavLink class="nav-link" href="zwembad">Zwembad</NavLink></li>
+                    <li class="nav-item"><NavLink class="nav-link" href="contact">Contact</NavLink></li>
+                }
                 <li class="nav-item"><NavLink class="nav-link" href="mijn-boeking">Mijn boeking</NavLink></li>
+                <AuthorizeView Roles="@Roles.Gast">
+                    <li class="nav-item"><NavLink class="nav-link" href="parkinformatie">Parkinformatie</NavLink></li>
+                 </AuthorizeView>
                 <AuthorizeView Roles="@Roles.Staff">
                     <li class="nav-item"><NavLink class="nav-link" href="beheer" Match="NavLinkMatch.All">Beheer</NavLink></li>
                 </AuthorizeView>
                 <AuthorizeView Roles="@Roles.CleanerPageAccess">
                     <li class="nav-item"><NavLink class="nav-link" href="beheer/schoonmaak">Schoonmaak</NavLink></li>
                 </AuthorizeView>
+                @if (!InstalledApp)
+                {
+                    <AuthorizeView Roles="@Roles.Staff">
+                        <li class="nav-item"><NavLink class="nav-link" href="beheer" Match="NavLinkMatch.All">Beheer</NavLink></li>
+                    </AuthorizeView>
+                    <AuthorizeView Roles="@Roles.Schoonmaker">
+                        <li class="nav-item"><NavLink class="nav-link" href="beheer/schoonmaak">Schoonmaak</NavLink></li>
+                    </AuthorizeView>
+                }
             </ul>
-            <NavLink class="btn btn-du ms-lg-3 mt-3 mt-lg-0" href="zoeken">Zoek &amp; boek</NavLink>
+            @if (!InstalledApp)
+            {
+                <NavLink class="btn btn-du ms-lg-3 mt-3 mt-lg-0" href="zoeken">Zoek &amp; boek</NavLink>
+            }
         </div>
     </div>
 </nav>
 
 @code {
+    // US-56: the installed guest app only shows Mijn boeking and, once logged in, Parkinformatie.
+    [Parameter]
+    public bool InstalledApp { get; set; }
+
     private bool isOpen;
 
     protected override void OnInitialized()
