@@ -17,12 +17,14 @@ namespace Vakantiepark.API.Controllers
         private readonly IReservationService ReservationService;
         private readonly IBookingService BookingService;
         private readonly ICheckOutService CheckOutService;
+        private readonly IPaymentService PaymentService;
 
-        public ReservationsController(IReservationService reservationService, IBookingService bookingService, ICheckOutService checkOutService)
+        public ReservationsController(IReservationService reservationService, IBookingService bookingService, ICheckOutService checkOutService, IPaymentService paymentService)
         {
             ReservationService = reservationService;
             BookingService = bookingService;
             CheckOutService = checkOutService;
+            PaymentService = paymentService;
         }
 
         [HttpGet]
@@ -38,10 +40,6 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetByIdAsync(Guid id)
             => await RunAsync(() => ReservationService.GetByIdAsync(id));
 
-        [HttpPost("{bookingNumber}/ConfirmDeposit")]
-        public async Task<IActionResult> ConfirmDepositAsync(string bookingNumber)
-            => await RunAsync(() => BookingService.ConfirmDepositAsync(bookingNumber), "De aanbetaling is verwerkt en de boeking is bevestigd.");
-            
         // US-51: the free units for the new dates (or other types when the own type is full), before saving.
         [HttpGet("{id:guid}/ChangeOptions")]
         public async Task<IActionResult> GetChangeOptionsAsync(
@@ -80,6 +78,15 @@ namespace Vakantiepark.API.Controllers
                 await CheckOutService.CheckOutAsync(id, request, StaffUserId());
                 return await ReservationService.GetByIdAsync(id);
             });
+
+        // US-47: returns the reservation as it is now, with the new totals and status.
+        [HttpPost("{id:guid}/Payments")]
+        public async Task<IActionResult> RecordPaymentAsync(Guid id, RecordPaymentRequest request)
+            => await RunAsync(async () =>
+            {
+                await PaymentService.RecordAsync(id, request, StaffUserId());
+                return await ReservationService.GetByIdAsync(id);
+            }, "De betaling is vastgelegd.");
 
         // The staff token always carries the user id (TokenService); the log needs who did it.
         private Guid StaffUserId()

@@ -1,0 +1,28 @@
+@using Vakantiepark.Shared.DTOs.Booking
+@* US-47: what is paid and still open, the same for the guest on "Mijn boeking" and for staff on the reservation.
+   The security deposit is shown apart: it is not part of the price and goes back at departure. *@
+<table class="table mb-0">
+    <tbody>
+        <tr><td>@(Booking.CancellationFee is null ? "Totaalprijs" : "Annuleringskosten")</td><td class="text-end">@AmountDue.ToString("C")</td></tr>
+        <tr><td>Betaald</td><td class="text-end">@Booking.AmountPaid.ToString("C")</td></tr>
+        @if (Booking.AmountToRefund > 0m)
+        {
+            <tr class="fw-semibold text-success"><td>Terug te betalen</td><td class="text-end">@Booking.AmountToRefund.ToString("C")</td></tr>
+        }
+        else
+        {
+            <tr class="fw-semibold"><td>Openstaand</td><td class="text-end">@Booking.AmountOutstanding.ToString("C")</td></tr>
+        }
+        @if (Booking.SecurityDeposit > 0m && Booking.CancellationFee is null)
+        {
+            <tr><td>Borg ontvangen</td><td class="text-end">@Booking.SecurityDepositPaid.ToString("C") van @Booking.SecurityDeposit.ToString("C")</td></tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired]
+    public MyBookingResponse Booking { get; set; } = null!;
+
+    private decimal AmountDue => Booking.CancellationFee ?? Booking.TotalPrice;
+}

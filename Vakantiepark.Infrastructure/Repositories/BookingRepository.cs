@@ -71,6 +71,15 @@ namespace Vakantiepark.Infrastructure.Repositories
             await Context.SaveChangesAsync();
         }
 
+        public async Task AddPaymentAsync(Booking booking, Payment payment)
+        {
+            DateTime now = DateTime.UtcNow;
+            payment.CreatedAt = now;
+            booking.Payments.Add(payment);
+            booking.UpdatedAt = now;
+            await Context.SaveChangesAsync();
+        }
+
         public async Task CancelAsync(Booking booking, decimal cancellationFee)
         {
             booking.CancellationFee = cancellationFee;
@@ -176,11 +185,15 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Where(x => unitIds.Contains(x.AccommodationUnitId))
                 .Where(x => x.ArrivalDate < departureDate && x.DepartureDate > arrivalDate);
 
+        // Split into one query per collection: guests, changes and payments joined in one query would
+        // repeat every row once per combination.
         private IQueryable<Booking> WithDetails()
             => Set
+                .AsSplitQuery()
                 .Include(x => x.Guests)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Type)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Zone)
-                .Include(x => x.Changes).ThenInclude(x => x.User);
+                .Include(x => x.Changes).ThenInclude(x => x.User)
+                .Include(x => x.Payments).ThenInclude(x => x.User);
     }
 }
