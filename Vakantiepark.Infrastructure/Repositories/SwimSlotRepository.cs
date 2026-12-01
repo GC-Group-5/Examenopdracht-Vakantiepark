@@ -28,6 +28,14 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .OrderBy(x => x.StartTime)
                 .ToListAsync();
 
+        public async Task<SwimReservation?> GetReservationWithDetailsAsync(Guid reservationId)
+            => await Context.SwimReservations
+                .Include(reservation => reservation.Booking)
+                .Include(reservation => reservation.SwimSlot)
+                .SingleOrDefaultAsync(reservation => reservation.Id == reservationId
+                    && reservation.DeletedAt == null
+                    && reservation.Booking.DeletedAt == null);
+
         public async Task<int?> UpdateCapacityAsync(Guid slotId, int capacity, string reason)
         {
             await using IDbContextTransaction transaction = await Context.Database.BeginTransactionAsync();

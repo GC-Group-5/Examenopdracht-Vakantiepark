@@ -108,13 +108,14 @@ namespace Vakantiepark.Application.Services
 
         public async Task CancelReservationAsync(Guid reservationId, Guid? bookingId)
         {
-            SwimReservation reservation = await SwimReservationRepository.GetByIdAsync(reservationId)
+            SwimReservation reservation = await SwimSlotRepository.GetReservationWithDetailsAsync(reservationId)
                 ?? throw new KeyNotFoundException("De zwembadreservering is niet gevonden.");
 
             if (bookingId is Guid guestBookingId && reservation.BookingId != guestBookingId)
                 throw new KeyNotFoundException("De zwembadreservering is niet gevonden.");
 
             await SwimReservationRepository.DeleteAsync(reservation);
+            await SendReservationCancellationAsync(reservation);
         }
 
         public async Task<List<SwimManagementSlotResponse>> GetManagementByDateAsync(DateOnly date)
@@ -195,6 +196,26 @@ namespace Vakantiepark.Application.Services
             await EmailSender.SendAsync(
                 booking.Email,
                 $"Bevestiging zwembadreservering {booking.BookingNumber}",
+                email.HtmlBody,
+                email.TextBody);
+        }
+
+        private async Task SendReservationCancellationAsync(SwimReservation reservation)
+        {
+            CultureInfo dutch = CultureInfo.GetCultureInfo("nl-NL");
+            RenderedEmail email = EmailTemplate.Render(EmailTemplate.SwimmingReservationCancellation, new Dictionary<string, string>
+            {
+                ["Name"] = reservation.Booking.Name,
+                ["BookingNumber"] = reservation.Booking.BookingNumber,
+                ["Date"] = reservation.SwimSlot.Date.ToString("dddd d MMMM yyyy", dutch),
+                ["StartTime"] = reservation.SwimSlot.StartTime.ToString("HH:mm", dutch),
+                ["EndTime"] = reservation.SwimSlot.EndTime.ToString("HH:mm", dutch),
+                ["NumberOfPeople"] = reservation.NumberOfPeople.ToString(dutch),
+            });
+
+            await EmailSender.SendAsync(
+                reservation.Booking.Email,
+                $"Annulering zwembadreservering {reservation.Booking.BookingNumber}",
                 email.HtmlBody,
                 email.TextBody);
         }

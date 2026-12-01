@@ -6,6 +6,7 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
     {
         Task<List<SwimSlot>> GetByDateAsync(DateOnly date);
         Task<List<SwimSlot>> GetByDateWithReservationsAsync(DateOnly date);
+        Task<SwimReservation?> GetReservationWithDetailsAsync(Guid reservationId);
         Task<int?> UpdateCapacityAsync(Guid slotId, int capacity, string reason);
         Task<SwimReservationAttempt> TryAddReservationAsync(SwimReservation reservation);
 

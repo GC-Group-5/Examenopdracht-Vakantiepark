@@ -329,27 +329,87 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public async Task CancelReservationAsync_GuestOwnsReservation_SoftDeletesIt()
+        public async Task CancelReservationAsync_GuestOwnsReservation_SoftDeletesItAndSendsCancellationEmail()
         {
-            Guid bookingId = Guid.NewGuid();
-            SwimReservation reservation = new SwimReservation { Id = Guid.NewGuid(), BookingId = bookingId };
-            _swimReservationRepository.Setup(repository => repository.GetByIdAsync(reservation.Id)).ReturnsAsync(reservation);
+            Booking booking = TestData.CreateBooking(Today);
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(13, 30),
+                EndTime = new TimeOnly(15, 0),
+            };
+            SwimReservation reservation = new SwimReservation
+            {
+                Id = Guid.NewGuid(),
+                BookingId = booking.Id,
+                NumberOfPeople = 2,
+                Booking = booking,
+                SwimSlot = slot,
+            };
+            _swimSlotRepository.Setup(repository => repository.GetReservationWithDetailsAsync(reservation.Id)).ReturnsAsync(reservation);
             _swimReservationRepository.Setup(repository => repository.DeleteAsync(reservation)).Returns(Task.CompletedTask);
 
-            await _sut.CancelReservationAsync(reservation.Id, bookingId);
+            await _sut.CancelReservationAsync(reservation.Id, booking.Id);
 
             _swimReservationRepository.Verify(repository => repository.DeleteAsync(reservation), Times.Once);
+            _emailSender.Verify(sender => sender.SendAsync(
+                booking.Email,
+                $"Annulering zwembadreservering {booking.BookingNumber}",
+                It.Is<string>(body => body.Contains("zaterdag 28 november 2026")
+                    && body.Contains("13:30")
+                    && body.Contains("15:00")),
+                It.Is<string>(body => body.Contains("zaterdag 28 november 2026")
+                    && body.Contains("13:30")
+                    && body.Contains("15:00"))), Times.Once);
+        }
+
+        [Fact]
+        public async Task CancelReservationAsync_AdministratorCancelsReservation_SendsCancellationEmail()
+        {
+            Booking booking = TestData.CreateBooking(Today);
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(13, 30),
+                EndTime = new TimeOnly(15, 0),
+            };
+            SwimReservation reservation = new SwimReservation
+            {
+                Id = Guid.NewGuid(),
+                BookingId = booking.Id,
+                NumberOfPeople = 1,
+                Booking = booking,
+                SwimSlot = slot,
+            };
+            _swimSlotRepository.Setup(repository => repository.GetReservationWithDetailsAsync(reservation.Id)).ReturnsAsync(reservation);
+            _swimReservationRepository.Setup(repository => repository.DeleteAsync(reservation)).Returns(Task.CompletedTask);
+
+            await _sut.CancelReservationAsync(reservation.Id, null);
+
+            _swimReservationRepository.Verify(repository => repository.DeleteAsync(reservation), Times.Once);
+            _emailSender.Verify(sender => sender.SendAsync(
+                booking.Email,
+                $"Annulering zwembadreservering {booking.BookingNumber}",
+                It.IsAny<string>(),
+                It.IsAny<string>()), Times.Once);
         }
 
         [Fact]
         public async Task CancelReservationAsync_GuestDoesNotOwnReservation_ReturnsNotFound()
         {
             SwimReservation reservation = new SwimReservation { Id = Guid.NewGuid(), BookingId = Guid.NewGuid() };
-            _swimReservationRepository.Setup(repository => repository.GetByIdAsync(reservation.Id)).ReturnsAsync(reservation);
+            _swimSlotRepository.Setup(repository => repository.GetReservationWithDetailsAsync(reservation.Id)).ReturnsAsync(reservation);
 
             await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.CancelReservationAsync(reservation.Id, Guid.NewGuid()));
 
             _swimReservationRepository.Verify(repository => repository.DeleteAsync(It.IsAny<SwimReservation>()), Times.Never);
+            _emailSender.Verify(sender => sender.SendAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
