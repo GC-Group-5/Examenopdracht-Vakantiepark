@@ -1,7 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using System.Security.Claims;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Shared.Constants;
 using Vakantiepark.Shared.DTOs.Booking;
