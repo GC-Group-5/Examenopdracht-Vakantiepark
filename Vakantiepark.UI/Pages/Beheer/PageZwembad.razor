@@ -28,6 +28,11 @@
             </div>
         </form>
 
+        @if (reservationActionMessage is not null)
+        {
+            <div class="alert @(reservationActionSucceeded ? "alert-success" : "alert-danger") mt-4" role="status">@reservationActionMessage</div>
+        }
+
         <LoadState TValue="List<SwimManagementSlotResponse>" Value="slots" ErrorMessage="@errorMessage"
                    IsEmpty="value => value.Count == 0" EmptyMessage="Er zijn geen zwemmomenten op deze dag."
                    LoadingText="De zwemmomenten worden opgehaald…" Class="mt-4" Context="daySlots">
@@ -68,6 +73,7 @@
                                         <th scope="col">Naam</th>
                                         <th scope="col">Boekingsnummer</th>
                                         <th scope="col">Personen</th>
+                                        <th scope="col">Acties</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -75,8 +81,26 @@
                                     {
                                         <tr>
                                             <td>@reservation.GuestName</td>
-                                            <td>@reservation.BookingNumber</td>
+                                            <td>
+                                                <AuthorizeView Roles="@Roles.Beheerder" Context="bookingLinkContext">
+                                                    <Authorized>
+                                                        <a class="admin-link" href="beheer/reserveringen/@reservation.BookingId">@reservation.BookingNumber</a>
+                                                    </Authorized>
+                                                    <NotAuthorized>@reservation.BookingNumber</NotAuthorized>
+                                                </AuthorizeView>
+                                            </td>
                                             <td>@reservation.NumberOfPeople</td>
+                                            <td>
+                                                <AuthorizeView Roles="@Roles.Beheerder" Context="cancelActionContext">
+                                                    <Authorized>
+                                                        <button type="button" class="btn btn-sm btn-du-light text-danger"
+                                                                disabled="@cancellingReservationIds.Contains(reservation.Id)"
+                                                                @onclick="() => CancelReservationAsync(reservation.Id)">
+                                                            @(cancellingReservationIds.Contains(reservation.Id) ? "Annuleren…" : "Annuleren")
+                                                        </button>
+                                                    </Authorized>
+                                                </AuthorizeView>
+                                            </td>
                                         </tr>
                                     }
                                 </tbody>
@@ -120,8 +144,11 @@
     private readonly Dictionary<Guid, string> actionMessages = [];
     private readonly Dictionary<Guid, bool> actionSucceeded = [];
     private readonly HashSet<Guid> savingSlotIds = [];
+    private readonly HashSet<Guid> cancellingReservationIds = [];
     private DateOnly? selectedDate = DateOnly.FromDateTime(DateTime.UtcNow);
     private string? errorMessage;
+    private string? reservationActionMessage;
+    private bool reservationActionSucceeded;
 
     protected override async Task OnInitializedAsync()
         => await LoadAsync();
@@ -160,6 +187,20 @@
         actionMessages[slotId] = response.Message ?? (response.Succeeded
             ? "De capaciteit is gewijzigd."
             : "De capaciteit kon niet worden gewijzigd.");
+
+        if (response.Succeeded)
+            await LoadAsync();
+    }
+
+    private async Task CancelReservationAsync(Guid reservationId)
+    {
+        cancellingReservationIds.Add(reservationId);
+        ApiResponse<object> response = await SwimSlotService.CancelReservationAsync(reservationId);
+        cancellingReservationIds.Remove(reservationId);
+        reservationActionSucceeded = response.Succeeded;
+        reservationActionMessage = response.Message ?? (response.Succeeded
+            ? "De zwembadreservering is geannuleerd."
+            : "De zwembadreservering kon niet worden geannuleerd.");
 
         if (response.Succeeded)
             await LoadAsync();

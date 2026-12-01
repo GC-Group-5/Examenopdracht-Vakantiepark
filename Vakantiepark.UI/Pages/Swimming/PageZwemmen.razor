@@ -64,6 +64,10 @@
                         @if (selectedSlot.ReservedPeople is int reservedPeople)
                         {
                             <p class="mb-0">Je hebt dit moment al voor @reservedPeople @(reservedPeople == 1 ? "persoon" : "personen") gereserveerd.</p>
+                            <button type="button" class="btn btn-du-light text-danger mt-3"
+                                    disabled="@isSavingReservation" @onclick="CancelSelectedAsync">
+                                @(isSavingReservation ? "Annuleren…" : "Annuleer reservering")
+                            </button>
                         }
                         else
                         {
@@ -164,6 +168,29 @@
             selectedSlotId = reservedSlotId;
             reservationSucceeded = true;
             reservationMessage = response.Message ?? "Je zwemmoment is gereserveerd.";
+        }
+    }
+
+    private async Task CancelSelectedAsync()
+    {
+        if (SelectedSlot is not SwimSlotResponse { ReservationId: Guid reservationId } slot)
+            return;
+
+        isSavingReservation = true;
+        reservationMessage = null;
+        ApiResponse<object> response = await SwimSlotService.CancelMyReservationAsync(reservationId);
+        isSavingReservation = false;
+        reservationSucceeded = response.Succeeded;
+        reservationMessage = response.Message ?? (response.Succeeded
+            ? "Je zwembadreservering is geannuleerd. Je kunt nu een ander zwemmoment reserveren."
+            : "De zwembadreservering kon niet worden geannuleerd.");
+
+        if (response.Succeeded)
+        {
+            await SelectDayAsync(selectedDay);
+            selectedSlotId = slot.Id;
+            reservationSucceeded = true;
+            reservationMessage = response.Message ?? "Je zwembadreservering is geannuleerd. Je kunt nu een ander zwemmoment reserveren.";
         }
     }
 
