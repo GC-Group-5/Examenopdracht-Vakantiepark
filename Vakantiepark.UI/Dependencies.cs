@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components.Authorization;
+using Vakantiepark.UI.Application.Helpers;
 using Vakantiepark.UI.Application.Interfaces;
 using Vakantiepark.UI.Application.Services;
 using Vakantiepark.UI.Authentication;
@@ -54,6 +55,10 @@ namespace Vakantiepark.UI
             services.AddScoped<ICleaningService, CleaningService>();
             services.AddScoped<ISwimSlotService, SwimSlotService>();
             services.AddSingleton(TimeProvider.System);
+
+            // US-21: offline use of the guest app.
+            services.AddScoped<OfflineStorage>();
+            services.AddScoped<ConnectionState>();
 
             return services;
         }
