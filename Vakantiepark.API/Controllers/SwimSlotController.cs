@@ -48,5 +48,16 @@ namespace Vakantiepark.API.Controllers
 
             return await RunAsync(() => SwimSlotService.ReserveAsync(bookingId, slotId, request), "Je zwemmoment is gereserveerd.");
         }
+
+        [HttpDelete("Reservation/{reservationId:guid}")]
+        public async Task<IActionResult> CancelReservationAsync(Guid reservationId)
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimNames.BookingId), out Guid bookingId))
+                return Unauthorized(ApiResponse<object>.Fail());
+
+            return await RunAsync(
+                () => SwimSlotService.CancelReservationAsync(reservationId, bookingId),
+                "Je zwembadreservering is geannuleerd.");
+        }
     }
 }

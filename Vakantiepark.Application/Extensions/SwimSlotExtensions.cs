@@ -54,11 +54,10 @@ namespace Vakantiepark.Application.Extensions
             int occupiedPeople = slot.Reservations
                 .Where(reservation => reservation.DeletedAt is null && reservation.Booking.DeletedAt is null)
                 .Sum(reservation => reservation.NumberOfPeople);
-            int? reservedPeople = slot.Reservations
+            SwimReservation? ownReservation = slot.Reservations
                 .Where(reservation => reservation.DeletedAt is null
                     && reservation.Booking.DeletedAt is null
                     && reservation.BookingId == bookingId)
-                .Select(reservation => (int?)reservation.NumberOfPeople)
                 .FirstOrDefault();
             int remainingPlaces = Math.Max(0, slot.Capacity - occupiedPeople);
 
@@ -71,7 +70,8 @@ namespace Vakantiepark.Application.Extensions
                 OccupiedPeople = occupiedPeople,
                 RemainingPlaces = remainingPlaces,
                 MaxPeople = maxPeople,
-                ReservedPeople = reservedPeople,
+                ReservationId = ownReservation?.Id,
+                ReservedPeople = ownReservation?.NumberOfPeople,
                 IsFull = remainingPlaces == 0,
             };
         }
@@ -97,6 +97,8 @@ namespace Vakantiepark.Application.Extensions
                     .OrderBy(reservation => reservation.Booking.Name)
                     .Select(reservation => new SwimReservationResponse
                     {
+                        Id = reservation.Id,
+                        BookingId = reservation.BookingId,
                         GuestName = reservation.Booking.Name,
                         BookingNumber = reservation.Booking.BookingNumber,
                         NumberOfPeople = reservation.NumberOfPeople,

@@ -2,6 +2,7 @@ using Moq;
 using Vakantiepark.Application.Extensions;
 using Vakantiepark.Application.Services;
 using Vakantiepark.Domain.Entities;
+using Vakantiepark.Domain.Interfaces.Helpers;
 using Vakantiepark.Domain.Interfaces.Repositories;
 using Vakantiepark.Shared.DTOs.Swimming;
 using Xunit;
@@ -16,7 +17,9 @@ namespace Vakantiepark.UnitTests
 
         private readonly Mock<ISwimSlotRepository> _swimSlotRepository = new Mock<ISwimSlotRepository>();
         private readonly Mock<IBookingRepository> _bookingRepository = new Mock<IBookingRepository>();
+        private readonly Mock<IRepository<SwimReservation>> _swimReservationRepository = new Mock<IRepository<SwimReservation>>();
         private readonly Mock<IRepository<ParkSettings>> _parkSettingsRepository = new Mock<IRepository<ParkSettings>>();
+        private readonly Mock<IEmailSender> _emailSender = new Mock<IEmailSender>();
         private ParkSettings _settings = TestData.CreateParkSettings();
         private readonly List<SwimSlot> _storedSlots = [];
         private readonly SwimSlotService _sut;
@@ -30,8 +33,20 @@ namespace Vakantiepark.UnitTests
             _swimSlotRepository.Setup(repository => repository.TryAddRangeAsync(It.IsAny<List<SwimSlot>>()))
                 .Callback<List<SwimSlot>>(slots => _storedSlots.AddRange(slots))
                 .ReturnsAsync(true);
+            _emailSender.Setup(sender => sender.SendAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>()))
+                .Returns(Task.CompletedTask);
 
-            _sut = new SwimSlotService(_swimSlotRepository.Object, _bookingRepository.Object, _parkSettingsRepository.Object, new FixedTimeProvider(UtcNow));
+            _sut = new SwimSlotService(
+                _swimSlotRepository.Object,
+                _bookingRepository.Object,
+                _swimReservationRepository.Object,
+                _parkSettingsRepository.Object,
+                new FixedTimeProvider(UtcNow),
+                _emailSender.Object);
         }
 
         // Staying from yesterday until three days from now, with the usual arrival and departure times.
@@ -217,6 +232,8 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(3, result.OccupiedPeople);
             Assert.Equal(80, result.Capacity);
             Assert.Equal("Jan Jansen", Assert.Single(result.Reservations).GuestName);
+            Assert.Equal(slot.Reservations[0].Id, result.Reservations[0].Id);
+            Assert.Equal(booking.Id, result.Reservations[0].BookingId);
             Assert.Equal(booking.BookingNumber, result.Reservations[0].BookingNumber);
             Assert.Equal(3, result.Reservations[0].NumberOfPeople);
         }
@@ -280,6 +297,59 @@ namespace Vakantiepark.UnitTests
                 new CreateSwimReservationRequest { NumberOfPeople = 3 }));
 
             _swimSlotRepository.Verify(repository => repository.TryAddReservationAsync(It.IsAny<SwimReservation>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ReserveAsync_Created_SendsEmailWithDateAndTime()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(13, 30),
+                EndTime = new TimeOnly(15, 0),
+                Capacity = 80,
+            };
+            _swimSlotRepository.Setup(repository => repository.GetByIdAsync(slot.Id)).ReturnsAsync(slot);
+            _swimSlotRepository.Setup(repository => repository.TryAddReservationAsync(It.IsAny<SwimReservation>()))
+                .ReturnsAsync(SwimReservationAttempt.Created);
+
+            await _sut.ReserveAsync(booking.Id, slot.Id, new CreateSwimReservationRequest { NumberOfPeople = 2 });
+
+            _emailSender.Verify(sender => sender.SendAsync(
+                booking.Email,
+                $"Bevestiging zwembadreservering {booking.BookingNumber}",
+                It.Is<string>(body => body.Contains("zaterdag 28 november 2026")
+                    && body.Contains("13:30")
+                    && body.Contains("15:00")),
+                It.Is<string>(body => body.Contains("zaterdag 28 november 2026")
+                    && body.Contains("13:30")
+                    && body.Contains("15:00"))), Times.Once);
+        }
+
+        [Fact]
+        public async Task CancelReservationAsync_GuestOwnsReservation_SoftDeletesIt()
+        {
+            Guid bookingId = Guid.NewGuid();
+            SwimReservation reservation = new SwimReservation { Id = Guid.NewGuid(), BookingId = bookingId };
+            _swimReservationRepository.Setup(repository => repository.GetByIdAsync(reservation.Id)).ReturnsAsync(reservation);
+            _swimReservationRepository.Setup(repository => repository.DeleteAsync(reservation)).Returns(Task.CompletedTask);
+
+            await _sut.CancelReservationAsync(reservation.Id, bookingId);
+
+            _swimReservationRepository.Verify(repository => repository.DeleteAsync(reservation), Times.Once);
+        }
+
+        [Fact]
+        public async Task CancelReservationAsync_GuestDoesNotOwnReservation_ReturnsNotFound()
+        {
+            SwimReservation reservation = new SwimReservation { Id = Guid.NewGuid(), BookingId = Guid.NewGuid() };
+            _swimReservationRepository.Setup(repository => repository.GetByIdAsync(reservation.Id)).ReturnsAsync(reservation);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.CancelReservationAsync(reservation.Id, Guid.NewGuid()));
+
+            _swimReservationRepository.Verify(repository => repository.DeleteAsync(It.IsAny<SwimReservation>()), Times.Never);
         }
 
         [Fact]

@@ -108,6 +108,63 @@ namespace Vakantiepark.IntegrationTests
             }
         }
 
+        [Fact]
+        public async Task CancelReservationAsync_AllowsBookingAnotherSlot()
+        {
+            DateOnly date = new DateOnly(2027, 7, 14);
+            Accommodation unit = TestData.CreateUnit();
+            Booking booking = TestData.CreateBooking(unit.Id, date, date.AddDays(2));
+            List<SwimSlot> slots = CreateSlots(date);
+
+            await using (ApplicationDBContext setup = Database.CreateContext())
+            {
+                setup.Accommodations.Add(unit);
+                setup.Bookings.Add(booking);
+                await new SwimSlotRepository(setup).TryAddRangeAsync(slots);
+                await setup.SaveChangesAsync();
+            }
+
+            SwimSlot firstSlot = slots[0];
+            SwimSlot secondSlot = slots[1];
+            Guid reservationId = Guid.NewGuid();
+
+            await using (ApplicationDBContext reserveContext = Database.CreateContext())
+            {
+                SwimReservationAttempt result = await new SwimSlotRepository(reserveContext).TryAddReservationAsync(new SwimReservation
+                {
+                    Id = reservationId,
+                    SwimSlotId = firstSlot.Id,
+                    BookingId = booking.Id,
+                    NumberOfPeople = 2,
+                });
+                Assert.Equal(SwimReservationAttempt.Created, result);
+            }
+
+            await using (ApplicationDBContext cancelContext = Database.CreateContext())
+            {
+                Repository<SwimReservation> reservations = new Repository<SwimReservation>(cancelContext);
+                SwimReservation reservation = (await reservations.GetByIdAsync(reservationId))!;
+                await reservations.DeleteAsync(reservation);
+            }
+
+            await using (ApplicationDBContext rebookContext = Database.CreateContext())
+            {
+                SwimReservationAttempt result = await new SwimSlotRepository(rebookContext).TryAddReservationAsync(new SwimReservation
+                {
+                    Id = Guid.NewGuid(),
+                    SwimSlotId = secondSlot.Id,
+                    BookingId = booking.Id,
+                    NumberOfPeople = 2,
+                });
+                Assert.Equal(SwimReservationAttempt.Created, result);
+            }
+
+            await using ApplicationDBContext readContext = Database.CreateContext();
+            List<SwimSlot> storedSlots = await new SwimSlotRepository(readContext).GetByDateWithReservationsAsync(date);
+            Assert.Empty(storedSlots[0].Reservations);
+            Assert.Single(storedSlots[1].Reservations);
+        }
+
         private static List<SwimSlot> CreateSlots(DateOnly date) =>
         [
             new SwimSlot { Id = Guid.NewGuid(), Date = date, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 30), Capacity = 80 },

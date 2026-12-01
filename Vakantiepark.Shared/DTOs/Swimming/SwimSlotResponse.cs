@@ -9,6 +9,7 @@ namespace Vakantiepark.Shared.DTOs.Swimming
         public int OccupiedPeople { get; set; }
         public int RemainingPlaces { get; set; }
         public int MaxPeople { get; set; }
+        public Guid? ReservationId { get; set; }
         public int? ReservedPeople { get; set; }
         public bool IsFull { get; set; }
     }

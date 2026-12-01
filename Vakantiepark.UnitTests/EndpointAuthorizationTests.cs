@@ -93,9 +93,21 @@ namespace Vakantiepark.UnitTests
             AuthorizeAttribute? action = typeof(SwimManagementController)
                 .GetMethod(nameof(SwimManagementController.UpdateCapacityAsync))
                 ?.GetCustomAttribute<AuthorizeAttribute>();
+            AuthorizeAttribute? cancelAction = typeof(SwimManagementController)
+                .GetMethod(nameof(SwimManagementController.CancelReservationAsync))
+                ?.GetCustomAttribute<AuthorizeAttribute>();
 
             Assert.Equal(Roles.Staff, controller?.Roles);
             Assert.Equal(Roles.Beheerder, action?.Roles);
+            Assert.Equal(Roles.Beheerder, cancelAction?.Roles);
+        }
+
+        [Fact]
+        public void SwimSlotReservationCancellation_IsForGuestsOnly()
+        {
+            AuthorizeAttribute? controller = typeof(SwimSlotController).GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.Gast, controller?.Roles);
         }
     }
 }

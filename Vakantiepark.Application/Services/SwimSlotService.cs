@@ -1,7 +1,10 @@
+using System.Globalization;
 using Vakantiepark.Application.Extensions;
+using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Application.Validations.Swimming;
 using Vakantiepark.Domain.Entities;
+using Vakantiepark.Domain.Interfaces.Helpers;
 using Vakantiepark.Domain.Interfaces.Repositories;
 using Vakantiepark.Shared.DTOs.Swimming;
 
@@ -12,19 +15,25 @@ namespace Vakantiepark.Application.Services
     {
         private readonly ISwimSlotRepository SwimSlotRepository;
         private readonly IBookingRepository BookingRepository;
+        private readonly IRepository<SwimReservation> SwimReservationRepository;
         private readonly IRepository<ParkSettings> ParkSettingsRepository;
         private readonly TimeProvider TimeProvider;
+        private readonly IEmailSender EmailSender;
 
         public SwimSlotService(
             ISwimSlotRepository swimSlotRepository,
             IBookingRepository bookingRepository,
+            IRepository<SwimReservation> swimReservationRepository,
             IRepository<ParkSettings> parkSettingsRepository,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            IEmailSender emailSender)
         {
             SwimSlotRepository = swimSlotRepository;
             BookingRepository = bookingRepository;
+            SwimReservationRepository = swimReservationRepository;
             ParkSettingsRepository = parkSettingsRepository;
             TimeProvider = timeProvider;
+            EmailSender = emailSender;
         }
 
         // Days of the stay that still have a slot to choose; worked out from the settings, so nothing is stored yet.
@@ -82,6 +91,7 @@ namespace Vakantiepark.Application.Services
             switch (result)
             {
                 case SwimReservationAttempt.Created:
+                    await SendReservationConfirmationAsync(booking, slot, request.NumberOfPeople);
                     return;
                 case SwimReservationAttempt.CapacityReached:
                     throw new ArgumentException("Er zijn niet genoeg plaatsen over voor het gekozen aantal personen.");
@@ -94,6 +104,17 @@ namespace Vakantiepark.Application.Services
                 default:
                     throw new InvalidOperationException("De reservering kon niet worden verwerkt.");
             }
+        }
+
+        public async Task CancelReservationAsync(Guid reservationId, Guid? bookingId)
+        {
+            SwimReservation reservation = await SwimReservationRepository.GetByIdAsync(reservationId)
+                ?? throw new KeyNotFoundException("De zwembadreservering is niet gevonden.");
+
+            if (bookingId is Guid guestBookingId && reservation.BookingId != guestBookingId)
+                throw new KeyNotFoundException("De zwembadreservering is niet gevonden.");
+
+            await SwimReservationRepository.DeleteAsync(reservation);
         }
 
         public async Task<List<SwimManagementSlotResponse>> GetManagementByDateAsync(DateOnly date)
@@ -157,5 +178,25 @@ namespace Vakantiepark.Application.Services
         private async Task<ParkSettings> GetSettingsAsync()
             => (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
                 ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
+
+        private async Task SendReservationConfirmationAsync(Booking booking, SwimSlot slot, int numberOfPeople)
+        {
+            CultureInfo dutch = CultureInfo.GetCultureInfo("nl-NL");
+            RenderedEmail email = EmailTemplate.Render(EmailTemplate.SwimmingReservationConfirmation, new Dictionary<string, string>
+            {
+                ["Name"] = booking.Name,
+                ["BookingNumber"] = booking.BookingNumber,
+                ["Date"] = slot.Date.ToString("dddd d MMMM yyyy", dutch),
+                ["StartTime"] = slot.StartTime.ToString("HH:mm", dutch),
+                ["EndTime"] = slot.EndTime.ToString("HH:mm", dutch),
+                ["NumberOfPeople"] = numberOfPeople.ToString(dutch),
+            });
+
+            await EmailSender.SendAsync(
+                booking.Email,
+                $"Bevestiging zwembadreservering {booking.BookingNumber}",
+                email.HtmlBody,
+                email.TextBody);
+        }
     }
 }
