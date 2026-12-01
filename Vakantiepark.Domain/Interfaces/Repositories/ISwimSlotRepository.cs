@@ -18,6 +18,7 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
     {
         Created,
         CapacityReached,
+        DailyLimitReached,
         AlreadyReserved,
         SlotNotFound,
         BookingNotFound,

@@ -67,9 +67,11 @@ namespace Vakantiepark.Infrastructure.Repositories
             if (slot is null)
                 return SwimReservationAttempt.SlotNotFound;
 
-            bool bookingExists = await Context.Bookings
-                .AnyAsync(booking => booking.Id == reservation.BookingId && booking.DeletedAt == null);
-            if (!bookingExists)
+            Booking? booking = await Context.Bookings
+                .FromSqlInterpolated($"SELECT * FROM bookings WHERE id = {reservation.BookingId} AND deleted_at IS NULL FOR UPDATE")
+                .AsNoTracking()
+                .SingleOrDefaultAsync();
+            if (booking is null)
                 return SwimReservationAttempt.BookingNotFound;
 
             bool alreadyReserved = await Context.SwimReservations
@@ -86,6 +88,15 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .SumAsync(existing => (int?)existing.NumberOfPeople) ?? 0;
             if (occupiedPeople + reservation.NumberOfPeople > slot.Capacity)
                 return SwimReservationAttempt.CapacityReached;
+
+            int dailyBookedPeople = await Context.SwimReservations
+                .Where(existing => existing.BookingId == reservation.BookingId
+                    && existing.SwimSlot.Date == slot.Date
+                    && existing.DeletedAt == null
+                    && existing.Booking.DeletedAt == null)
+                .SumAsync(existing => (int?)existing.NumberOfPeople) ?? 0;
+            if (dailyBookedPeople + reservation.NumberOfPeople > booking.NumberOfGuests)
+                return SwimReservationAttempt.DailyLimitReached;
 
             reservation.CreatedAt = DateTime.UtcNow;
             Context.SwimReservations.Add(reservation);

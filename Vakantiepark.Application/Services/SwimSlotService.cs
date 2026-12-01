@@ -61,10 +61,17 @@ namespace Vakantiepark.Application.Services
 
             await GetOrCreateSlotsAsync(date);
             List<SwimSlot> slots = await SwimSlotRepository.GetByDateWithReservationsAsync(date);
+            int alreadyReservedToday = slots
+                .SelectMany(slot => slot.Reservations)
+                .Where(reservation => reservation.DeletedAt is null
+                    && reservation.Booking.DeletedAt is null
+                    && reservation.BookingId == bookingId)
+                .Sum(reservation => reservation.NumberOfPeople);
+            int remainingPartyPlacesToday = Math.Max(0, booking.NumberOfGuests - alreadyReservedToday);
 
             return slots
                 .Where(slot => slot.IsAvailableTo(booking, parkNow))
-                .Select(slot => slot.ToResponse(bookingId, booking.NumberOfGuests))
+                .Select(slot => slot.ToResponse(bookingId, remainingPartyPlacesToday))
                 .ToList();
         }
 
@@ -95,6 +102,8 @@ namespace Vakantiepark.Application.Services
                     return;
                 case SwimReservationAttempt.CapacityReached:
                     throw new ArgumentException("Er zijn niet genoeg plaatsen over voor het gekozen aantal personen.");
+                case SwimReservationAttempt.DailyLimitReached:
+                    throw new ArgumentException("Je kunt op één dag maximaal het aantal personen van je boeking reserveren.");
                 case SwimReservationAttempt.AlreadyReserved:
                     throw new ArgumentException("Je hebt dit zwemmoment al gereserveerd.");
                 case SwimReservationAttempt.SlotNotFound:

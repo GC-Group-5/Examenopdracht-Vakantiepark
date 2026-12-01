@@ -69,6 +69,10 @@
                                 @(isSavingReservation ? "Annuleren…" : "Annuleer reservering")
                             </button>
                         }
+                        else if (selectedSlot.MaxPeople == 0)
+                        {
+                            <p class="mb-0">Je hebt voor deze dag al het maximale aantal personen van je boeking gereserveerd.</p>
+                        }
                         else
                         {
                             <h3 class="h5">Zwemmoment reserveren</h3>

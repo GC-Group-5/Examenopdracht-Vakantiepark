@@ -76,7 +76,48 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(new TimeOnly(10, 30), result[0].EndTime);
             Assert.Equal(new TimeOnly(21, 0), result[^1].EndTime);
             Assert.All(result, slot => Assert.Equal(80, slot.RemainingPlaces));
+            Assert.All(result, slot => Assert.Equal(booking.NumberOfGuests, slot.MaxPeople));
             _swimSlotRepository.Verify(repository => repository.TryAddRangeAsync(It.Is<List<SwimSlot>>(slots => slots.Count == 8)), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetByDateAsync_PartyAlreadyReservedForTheDay_ShowsNoRemainingPeople()
+        {
+            Booking booking = SetBooking(x => x.NumberOfGuests = 4);
+            DateOnly date = Today.AddDays(1);
+            SwimSlot reservedSlot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = date,
+                StartTime = new TimeOnly(9, 0),
+                EndTime = new TimeOnly(10, 30),
+                Capacity = 80,
+            };
+            SwimSlot availableSlot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = date,
+                StartTime = new TimeOnly(10, 30),
+                EndTime = new TimeOnly(12, 0),
+                Capacity = 80,
+            };
+            SwimReservation reservation = new SwimReservation
+            {
+                Id = Guid.NewGuid(),
+                BookingId = booking.Id,
+                Booking = booking,
+                SwimSlotId = reservedSlot.Id,
+                SwimSlot = reservedSlot,
+                NumberOfPeople = 4,
+            };
+            reservedSlot.Reservations.Add(reservation);
+            _swimSlotRepository.Setup(repository => repository.GetByDateAsync(date)).ReturnsAsync([reservedSlot, availableSlot]);
+            _swimSlotRepository.Setup(repository => repository.GetByDateWithReservationsAsync(date)).ReturnsAsync([reservedSlot, availableSlot]);
+
+            List<SwimSlotResponse> result = await _sut.GetByDateAsync(booking.Id, date);
+
+            SwimSlotResponse availableResponse = Assert.Single(result, slot => slot.Id == availableSlot.Id);
+            Assert.Equal(0, availableResponse.MaxPeople);
         }
 
         [Fact]
@@ -297,6 +338,30 @@ namespace Vakantiepark.UnitTests
                 new CreateSwimReservationRequest { NumberOfPeople = 3 }));
 
             _swimSlotRepository.Verify(repository => repository.TryAddReservationAsync(It.IsAny<SwimReservation>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ReserveAsync_DailyLimitReached_ExplainsPartySizeLimit()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(9, 0),
+                EndTime = new TimeOnly(10, 30),
+                Capacity = 80,
+            };
+            _swimSlotRepository.Setup(repository => repository.GetByIdAsync(slot.Id)).ReturnsAsync(slot);
+            _swimSlotRepository.Setup(repository => repository.TryAddReservationAsync(It.IsAny<SwimReservation>()))
+                .ReturnsAsync(SwimReservationAttempt.DailyLimitReached);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ReserveAsync(
+                booking.Id,
+                slot.Id,
+                new CreateSwimReservationRequest { NumberOfPeople = 2 }));
+
+            Assert.Contains("op één dag", exception.Message);
         }
 
         [Fact]

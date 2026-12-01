@@ -69,7 +69,7 @@ namespace Vakantiepark.Application.Extensions
                 Capacity = slot.Capacity,
                 OccupiedPeople = occupiedPeople,
                 RemainingPlaces = remainingPlaces,
-                MaxPeople = maxPeople,
+                MaxPeople = Math.Min(maxPeople, remainingPlaces),
                 ReservationId = ownReservation?.Id,
                 ReservedPeople = ownReservation?.NumberOfPeople,
                 IsFull = remainingPlaces == 0,
