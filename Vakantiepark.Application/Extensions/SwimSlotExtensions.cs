@@ -49,15 +49,60 @@ namespace Vakantiepark.Application.Extensions
             return slot.Date > parkToday || slot.StartTime > TimeOnly.FromDateTime(parkNow.DateTime);
         }
 
-        // No reservations exist before US-23, so every place of a slot is still free.
-        public static SwimSlotResponse ToResponse(this SwimSlot slot) => new()
+        public static SwimSlotResponse ToResponse(this SwimSlot slot, Guid bookingId, int maxPeople)
         {
-            Id = slot.Id,
-            StartTime = slot.StartTime,
-            EndTime = slot.EndTime,
-            Capacity = slot.Capacity,
-            RemainingPlaces = slot.Capacity,
-            IsFull = slot.Capacity <= 0,
-        };
+            int occupiedPeople = slot.Reservations
+                .Where(reservation => reservation.DeletedAt is null && reservation.Booking.DeletedAt is null)
+                .Sum(reservation => reservation.NumberOfPeople);
+            int? reservedPeople = slot.Reservations
+                .Where(reservation => reservation.DeletedAt is null
+                    && reservation.Booking.DeletedAt is null
+                    && reservation.BookingId == bookingId)
+                .Select(reservation => (int?)reservation.NumberOfPeople)
+                .FirstOrDefault();
+            int remainingPlaces = Math.Max(0, slot.Capacity - occupiedPeople);
+
+            return new SwimSlotResponse
+            {
+                Id = slot.Id,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime,
+                Capacity = slot.Capacity,
+                OccupiedPeople = occupiedPeople,
+                RemainingPlaces = remainingPlaces,
+                MaxPeople = maxPeople,
+                ReservedPeople = reservedPeople,
+                IsFull = remainingPlaces == 0,
+            };
+        }
+
+        public static SwimManagementSlotResponse ToManagementResponse(this SwimSlot slot)
+        {
+            int occupiedPeople = slot.Reservations
+                .Where(reservation => reservation.DeletedAt is null && reservation.Booking.DeletedAt is null)
+                .Sum(reservation => reservation.NumberOfPeople);
+
+            return new SwimManagementSlotResponse
+            {
+                Id = slot.Id,
+                Date = slot.Date,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime,
+                Capacity = slot.Capacity,
+                OccupiedPeople = occupiedPeople,
+                GuestsOverCapacity = Math.Max(0, occupiedPeople - slot.Capacity),
+                CapacityChangeReason = slot.CapacityChangeReason,
+                Reservations = slot.Reservations
+                    .Where(reservation => reservation.DeletedAt is null && reservation.Booking.DeletedAt is null)
+                    .OrderBy(reservation => reservation.Booking.Name)
+                    .Select(reservation => new SwimReservationResponse
+                    {
+                        GuestName = reservation.Booking.Name,
+                        BookingNumber = reservation.Booking.BookingNumber,
+                        NumberOfPeople = reservation.NumberOfPeople,
+                    })
+                    .ToList(),
+            };
+        }
     }
 }

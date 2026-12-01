@@ -50,12 +50,90 @@ namespace Vakantiepark.Application.Services
             DateTimeOffset parkNow = TimeProvider.GetParkNow();
             date.ValidateSwimDate(booking.ArrivalDate, booking.DepartureDate, DateOnly.FromDateTime(parkNow.DateTime));
 
-            List<SwimSlot> slots = await GetOrCreateSlotsAsync(date);
+            await GetOrCreateSlotsAsync(date);
+            List<SwimSlot> slots = await SwimSlotRepository.GetByDateWithReservationsAsync(date);
 
             return slots
                 .Where(slot => slot.IsAvailableTo(booking, parkNow))
-                .Select(slot => slot.ToResponse())
+                .Select(slot => slot.ToResponse(bookingId, booking.NumberOfGuests))
                 .ToList();
+        }
+
+        public async Task ReserveAsync(Guid bookingId, Guid slotId, CreateSwimReservationRequest request)
+        {
+            Booking booking = await GetBookingAsync(bookingId);
+            if (request.NumberOfPeople < 1 || request.NumberOfPeople > booking.NumberOfGuests)
+                throw new ArgumentException($"Kies een aantal personen tussen 1 en {booking.NumberOfGuests}.");
+
+            SwimSlot slot = await SwimSlotRepository.GetByIdAsync(slotId)
+                ?? throw new KeyNotFoundException("Dit zwemmoment is niet gevonden.");
+            DateTimeOffset parkNow = TimeProvider.GetParkNow();
+            if (!slot.IsAvailableTo(booking, parkNow))
+                throw new ArgumentException("Dit zwemmoment valt niet tijdens je verblijf of is al begonnen.");
+
+            SwimReservationAttempt result = await SwimSlotRepository.TryAddReservationAsync(new SwimReservation
+            {
+                Id = Guid.NewGuid(),
+                SwimSlotId = slotId,
+                BookingId = bookingId,
+                NumberOfPeople = request.NumberOfPeople,
+            });
+
+            switch (result)
+            {
+                case SwimReservationAttempt.Created:
+                    return;
+                case SwimReservationAttempt.CapacityReached:
+                    throw new ArgumentException("Er zijn niet genoeg plaatsen over voor het gekozen aantal personen.");
+                case SwimReservationAttempt.AlreadyReserved:
+                    throw new ArgumentException("Je hebt dit zwemmoment al gereserveerd.");
+                case SwimReservationAttempt.SlotNotFound:
+                    throw new KeyNotFoundException("Dit zwemmoment is niet gevonden.");
+                case SwimReservationAttempt.BookingNotFound:
+                    throw new KeyNotFoundException("Je boeking is niet gevonden of geannuleerd.");
+                default:
+                    throw new InvalidOperationException("De reservering kon niet worden verwerkt.");
+            }
+        }
+
+        public async Task<List<SwimManagementSlotResponse>> GetManagementByDateAsync(DateOnly date)
+        {
+            await GetOrCreateSlotsAsync(date);
+            List<SwimSlot> slots = await SwimSlotRepository.GetByDateWithReservationsAsync(date);
+
+            return slots
+                .Select(slot => slot.ToManagementResponse())
+                .ToList();
+        }
+
+        public async Task<SwimManagementSlotResponse> UpdateCapacityAsync(Guid slotId, ChangeSwimSlotCapacityRequest request)
+        {
+            if (request.Capacity < 0 || request.Capacity > 10000)
+                throw new ArgumentException("De capaciteit moet tussen 0 en 10.000 personen liggen.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
+                throw new ArgumentException("Vul een reden van maximaal 500 tekens voor de capaciteitswijziging in.");
+
+            SwimSlot slot = await SwimSlotRepository.GetByIdAsync(slotId)
+                ?? throw new KeyNotFoundException("Dit zwemmoment is niet gevonden.");
+            string reason = request.Reason.Trim();
+            int occupiedPeople = await SwimSlotRepository.UpdateCapacityAsync(slotId, request.Capacity, reason)
+                ?? throw new KeyNotFoundException("Dit zwemmoment is niet gevonden.");
+
+            slot.Capacity = request.Capacity;
+            slot.CapacityChangeReason = reason;
+
+            return new SwimManagementSlotResponse
+            {
+                Id = slot.Id,
+                Date = slot.Date,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime,
+                Capacity = slot.Capacity,
+                OccupiedPeople = occupiedPeople,
+                GuestsOverCapacity = Math.Max(0, occupiedPeople - slot.Capacity),
+                CapacityChangeReason = slot.CapacityChangeReason,
+            };
         }
 
         private async Task<List<SwimSlot>> GetOrCreateSlotsAsync(DateOnly date)

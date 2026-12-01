@@ -39,5 +39,14 @@ namespace Vakantiepark.API.Controllers
 
             return await RunAsync(() => SwimSlotService.GetByDateAsync(bookingId, date));
         }
+
+        [HttpPost("{slotId:guid}/Reservation")]
+        public async Task<IActionResult> ReserveAsync(Guid slotId, CreateSwimReservationRequest request)
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimNames.BookingId), out Guid bookingId))
+                return Unauthorized(ApiResponse<object>.Fail());
+
+            return await RunAsync(() => SwimSlotService.ReserveAsync(bookingId, slotId, request), "Je zwemmoment is gereserveerd.");
+        }
     }
 }

@@ -85,5 +85,17 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal(Roles.Beheerder, attribute?.Roles);
         }
+
+        [Fact]
+        public void SwimManagement_OverviewIsForStaffAndCapacityChangesOnlyForBeheerder()
+        {
+            AuthorizeAttribute? controller = typeof(SwimManagementController).GetCustomAttribute<AuthorizeAttribute>();
+            AuthorizeAttribute? action = typeof(SwimManagementController)
+                .GetMethod(nameof(SwimManagementController.UpdateCapacityAsync))
+                ?.GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.Staff, controller?.Roles);
+            Assert.Equal(Roles.Beheerder, action?.Roles);
+        }
     }
 }

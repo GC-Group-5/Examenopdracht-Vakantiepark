@@ -18,13 +18,18 @@ namespace Vakantiepark.UnitTests
         private readonly Mock<IBookingRepository> _bookingRepository = new Mock<IBookingRepository>();
         private readonly Mock<IRepository<ParkSettings>> _parkSettingsRepository = new Mock<IRepository<ParkSettings>>();
         private ParkSettings _settings = TestData.CreateParkSettings();
+        private readonly List<SwimSlot> _storedSlots = [];
         private readonly SwimSlotService _sut;
 
         public SwimSlotServiceTests()
         {
             _parkSettingsRepository.Setup(repository => repository.GetAllAsync()).ReturnsAsync(() => [_settings]);
             _swimSlotRepository.Setup(repository => repository.GetByDateAsync(It.IsAny<DateOnly>())).ReturnsAsync([]);
-            _swimSlotRepository.Setup(repository => repository.TryAddRangeAsync(It.IsAny<List<SwimSlot>>())).ReturnsAsync(true);
+            _swimSlotRepository.Setup(repository => repository.GetByDateWithReservationsAsync(It.IsAny<DateOnly>()))
+                .ReturnsAsync(() => _storedSlots);
+            _swimSlotRepository.Setup(repository => repository.TryAddRangeAsync(It.IsAny<List<SwimSlot>>()))
+                .Callback<List<SwimSlot>>(slots => _storedSlots.AddRange(slots))
+                .ReturnsAsync(true);
 
             _sut = new SwimSlotService(_swimSlotRepository.Object, _bookingRepository.Object, _parkSettingsRepository.Object, new FixedTimeProvider(UtcNow));
         }
@@ -64,8 +69,9 @@ namespace Vakantiepark.UnitTests
         {
             Booking booking = SetBooking();
             DateOnly date = Today.AddDays(1);
-            _swimSlotRepository.Setup(repository => repository.GetByDateAsync(date))
-                .ReturnsAsync([new SwimSlot { Date = date, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 30), Capacity = 40 }]);
+            SwimSlot stored = new SwimSlot { Date = date, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 30), Capacity = 40 };
+            _swimSlotRepository.Setup(repository => repository.GetByDateAsync(date)).ReturnsAsync([stored]);
+            _swimSlotRepository.Setup(repository => repository.GetByDateWithReservationsAsync(date)).ReturnsAsync([stored]);
 
             List<SwimSlotResponse> result = await _sut.GetByDateAsync(booking.Id, date);
 
@@ -83,6 +89,7 @@ namespace Vakantiepark.UnitTests
                 .ReturnsAsync([])
                 .ReturnsAsync([stored]);
             _swimSlotRepository.Setup(repository => repository.TryAddRangeAsync(It.IsAny<List<SwimSlot>>())).ReturnsAsync(false);
+            _swimSlotRepository.Setup(repository => repository.GetByDateWithReservationsAsync(date)).ReturnsAsync([stored]);
 
             List<SwimSlotResponse> result = await _sut.GetByDateAsync(booking.Id, date);
 
@@ -179,6 +186,100 @@ namespace Vakantiepark.UnitTests
             List<DateOnly> result = await _sut.GetDaysAsync(booking.Id);
 
             Assert.Equal(Today.AddDays(1), result[0]);
+        }
+
+        [Fact]
+        public async Task GetManagementByDateAsync_ReturnsOccupancyAndGuestDetails()
+        {
+            Booking booking = TestData.CreateBooking(Today);
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(9, 0),
+                EndTime = new TimeOnly(10, 30),
+                Capacity = 80,
+                Reservations =
+                [
+                    new SwimReservation
+                    {
+                        BookingId = booking.Id,
+                        NumberOfPeople = 3,
+                        Booking = booking,
+                    },
+                ],
+            };
+            _swimSlotRepository.Setup(repository => repository.GetByDateAsync(slot.Date)).ReturnsAsync([slot]);
+            _swimSlotRepository.Setup(repository => repository.GetByDateWithReservationsAsync(slot.Date)).ReturnsAsync([slot]);
+
+            SwimManagementSlotResponse result = Assert.Single(await _sut.GetManagementByDateAsync(slot.Date));
+
+            Assert.Equal(3, result.OccupiedPeople);
+            Assert.Equal(80, result.Capacity);
+            Assert.Equal("Jan Jansen", Assert.Single(result.Reservations).GuestName);
+            Assert.Equal(booking.BookingNumber, result.Reservations[0].BookingNumber);
+            Assert.Equal(3, result.Reservations[0].NumberOfPeople);
+        }
+
+        [Fact]
+        public async Task UpdateCapacityAsync_BelowOccupancy_ReturnsNumberOfGuestsOverCapacity()
+        {
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(9, 0),
+                EndTime = new TimeOnly(10, 30),
+                Capacity = 80,
+            };
+            _swimSlotRepository.Setup(repository => repository.GetByIdAsync(slot.Id)).ReturnsAsync(slot);
+            _swimSlotRepository.Setup(repository => repository.UpdateCapacityAsync(slot.Id, 40, "Onderhoud"))
+                .ReturnsAsync(52);
+
+            SwimManagementSlotResponse result = await _sut.UpdateCapacityAsync(slot.Id, new ChangeSwimSlotCapacityRequest
+            {
+                Capacity = 40,
+                Reason = "  Onderhoud  ",
+            });
+
+            Assert.Equal(52, result.OccupiedPeople);
+            Assert.Equal(12, result.GuestsOverCapacity);
+            Assert.Equal("Onderhoud", result.CapacityChangeReason);
+        }
+
+        [Fact]
+        public async Task UpdateCapacityAsync_ReasonMissing_ThrowsAndDoesNotSave()
+        {
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.UpdateCapacityAsync(
+                Guid.NewGuid(),
+                new ChangeSwimSlotCapacityRequest { Capacity = 40, Reason = "  " }));
+
+            Assert.Contains("reden", exception.Message);
+            _swimSlotRepository.Verify(repository => repository.UpdateCapacityAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ReserveAsync_CapacityReached_ThrowsAndDoesNotAddReservation()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = new SwimSlot
+            {
+                Id = Guid.NewGuid(),
+                Date = Today.AddDays(1),
+                StartTime = new TimeOnly(9, 0),
+                EndTime = new TimeOnly(10, 30),
+                Capacity = 2,
+            };
+            _swimSlotRepository.Setup(repository => repository.GetByIdAsync(slot.Id)).ReturnsAsync(slot);
+            _swimSlotRepository.Setup(repository => repository.TryAddReservationAsync(It.IsAny<SwimReservation>()))
+                .ReturnsAsync(SwimReservationAttempt.CapacityReached);
+
+            await Assert.ThrowsAsync<ArgumentException>(() => _sut.ReserveAsync(
+                booking.Id,
+                slot.Id,
+                new CreateSwimReservationRequest { NumberOfPeople = 3 }));
+
+            _swimSlotRepository.Verify(repository => repository.TryAddReservationAsync(It.IsAny<SwimReservation>()), Times.Once);
         }
 
         [Fact]
