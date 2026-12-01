@@ -87,7 +87,22 @@ namespace Vakantiepark.Infrastructure.Repositories
             foreach (BookingGuest guest in coTravellers)
                 booking.Guests.Add(guest);
 
-            booking.UpdatedAt = DateTime.UtcNow;
+            DateTime now = DateTime.UtcNow;
+            booking.UpdatedAt = now;
+            foreach (SwimReservation reservation in booking.SwimReservations.Where(reservation => reservation.DeletedAt is null))
+            {
+                SwimSlot slot = reservation.SwimSlot;
+                bool staysDuringSlot = booking.ArrivalDate <= slot.Date
+                    && booking.DepartureDate >= slot.Date
+                    && (booking.ArrivalDate != slot.Date || slot.StartTime >= booking.ArrivalTime)
+                    && (booking.DepartureDate != slot.Date || slot.EndTime <= booking.DepartureTime);
+
+                if (staysDuringSlot && reservation.NumberOfPeople <= booking.NumberOfGuests)
+                    continue;
+
+                reservation.DeletedAt = now;
+                reservation.UpdatedAt = now;
+            }
 
             try
             {
@@ -171,6 +186,8 @@ namespace Vakantiepark.Infrastructure.Repositories
         private IQueryable<Booking> WithDetails()
             => Set
                 .Include(x => x.Guests)
+                .Include(x => x.SwimReservations.Where(reservation => reservation.DeletedAt == null))
+                    .ThenInclude(reservation => reservation.SwimSlot)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Type)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Zone)
                 .Include(x => x.Changes).ThenInclude(x => x.User);

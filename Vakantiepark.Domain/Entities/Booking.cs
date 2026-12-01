@@ -53,5 +53,6 @@ namespace Vakantiepark.Domain.Entities
         public Accommodation AccommodationUnit { get; set; } = null!;
         public List<BookingGuest> Guests { get; set; } = [];
         public List<BookingChange> Changes { get; set; } = [];
+        public List<SwimReservation> SwimReservations { get; set; } = [];
     }
 }

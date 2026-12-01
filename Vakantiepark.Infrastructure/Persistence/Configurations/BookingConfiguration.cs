@@ -39,6 +39,11 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
                 .HasForeignKey(x => x.BookingId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            builder.HasMany(x => x.SwimReservations)
+                .WithOne(x => x.Booking)
+                .HasForeignKey(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Overlapping bookings of one unit are blocked by the exclusion constraint
             // in migration AddBookingOverlapConstraint; EF cannot model that constraint.
         }

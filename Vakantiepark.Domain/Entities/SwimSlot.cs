@@ -14,9 +14,13 @@ namespace Vakantiepark.Domain.Entities
         public TimeOnly EndTime { get; set; }
 
         public int Capacity { get; set; }
+        public string CapacityChangeReason { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }
+
+        // Navigation Properties
+        public List<SwimReservation> Reservations { get; set; } = [];
     }
 }
