@@ -1,4 +1,7 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavigationManager
 
 <a class="skip-link" href="#inhoud">Naar de inhoud</a>
 
@@ -9,10 +12,49 @@
     </div>
 </div>
 
-<NavMenu />
+<NavMenu InstalledApp="isInstalledApp" />
 
 <main id="inhoud" tabindex="-1">
     @Body
 </main>
 
-<SiteFooter />
+@* The footer only links to pages of the website, which the installed app does not show. *@
+@if (!isInstalledApp)
+{
+    <SiteFooter />
+}
+
+@code {
+    // US-56: the installed app is the guest app. It only shows these pages; the website in a browser shows them all.
+    private static readonly string[] InstalledAppPages = ["mijn-boeking", "parkinformatie", "zwemmen"];
+
+    private bool isInstalledApp;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        isInstalledApp = await JSRuntime.InvokeAsync<bool>("isInstalledApp");
+        if (!isInstalledApp)
+            return;
+
+        NavigationManager.LocationChanged += OnLocationChanged;
+        StayOnInstalledAppPages();
+        StateHasChanged();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+        => StayOnInstalledAppPages();
+
+    // Any other page, also through a link or a typed address, goes back to Mijn boeking.
+    private void StayOnInstalledAppPages()
+    {
+        string path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0];
+        if (!InstalledAppPages.Any(page => path == page || path.StartsWith($"{page}/")))
+            NavigationManager.NavigateTo("mijn-boeking", replace: true);
+    }
+
+    public void Dispose()
+        => NavigationManager.LocationChanged -= OnLocationChanged;
+}
