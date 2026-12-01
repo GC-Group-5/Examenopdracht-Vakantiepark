@@ -18,6 +18,9 @@ namespace Vakantiepark.Shared.DTOs.Reservations
         public string? CleanedBy { get; set; }
         public DateTime? CleanedAt { get; set; }
 
+        // US-47: newest first.
+        public List<PaymentResponse> Payments { get; set; } = [];
+
         // Newest first (US-14).
         public List<BookingChangeResponse> Changes { get; set; } = [];
     }
