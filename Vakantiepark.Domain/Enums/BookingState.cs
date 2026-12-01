@@ -1,11 +1,13 @@
 namespace Vakantiepark.Domain.Enums
 {
-    // AwaitingDeposit and Confirmed are stored; cancellation and completion are derived.
+    // Stored on the booking as text (US-46), so the order of the values does not matter.
+    // Cancelled also sets DeletedAt, so the overlap check keeps working.
     public enum BookingState
     {
-        Confirmed,
-        Completed,
-        Cancelled,
         AwaitingDeposit,
+        Confirmed,
+        CheckedIn,
+        CheckedOut,
+        Cancelled,
     }
 }
