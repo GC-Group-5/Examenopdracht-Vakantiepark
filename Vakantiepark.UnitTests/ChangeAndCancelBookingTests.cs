@@ -664,6 +664,20 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
+        public async Task GetChangeOptionsAsync_OwnTypeFull_NeverOffersACampingPitchForAHolidayHome()
+        {
+            AccommodationType pitchType = TestData.CreateAccommodationType(type => { type.Slug = "camperplaats-xl"; type.Name = "Camperplaats XL"; type.Category = AccommodationCategory.CampingPitch; });
+            Accommodation pitch = TestData.CreateAccommodation("CPX-01", zone: "Veld", configure: unit => { unit.Type = pitchType; unit.MaxPersons = 8; });
+            _typeRepository.Setup(x => x.GetAllAsync()).ReturnsAsync(() => [_type, _largerType, pitchType]);
+            _unitRepository.Setup(x => x.GetAllWithDetailsAsync()).ReturnsAsync(() => [_currentUnit, _otherUnit, _largerUnit, pitch]);
+            _unitRepository.Setup(x => x.GetInServiceUnitsAsync(pitchType.Slug, It.IsAny<DateOnly>(), It.IsAny<DateOnly>())).ReturnsAsync(() => [pitch]);
+
+            ChangeOptionsResponse result = await _sut.GetChangeOptionsAsync(_booking.Id, _booking.ArrivalDate, _booking.DepartureDate, 8);
+
+            Assert.Equal([_type.Slug, _largerType.Slug], result.Types.Select(option => option.TypeSlug));
+        }
+
+        [Fact]
         public async Task GetChangeOptionsAsync_NothingFreeAnywhere_ShowsOnlyTheOwnType()
         {
             UnitsTaken(_currentUnit.Id, _otherUnit.Id, _largerUnit.Id);
