@@ -309,6 +309,8 @@ namespace Vakantiepark.UnitTests
         [Fact]
         public async Task GetMine_AwaitingDeposit_CanChangeAndShowsStatus()
         {
+            _booking.DepositDueDate = Today.AddDays(10);
+
             MyBookingResponse response = await _sut.GetMineByTokenAsync(Token);
 
             Assert.Equal(BookingStatuses.InAfwachtingVanAanbetaling, response.Status);
@@ -346,6 +348,30 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal(4, _booking.NumberOfGuests);
             Assert.Equal(2, _booking.NumberOfChildrenUnder12);
+        }
+
+        [Fact]
+        public async Task Change_AwaitingDeposit_MovesTheDueDateWithTheArrival()
+        {
+            _booking.Status = BookingState.AwaitingDeposit;
+            ChangeBookingRequest request = ChangeRequest(shiftDays: 2);
+
+            await _sut.ChangeAsync(request, null);
+
+            Assert.Equal(request.ArrivalDate.AddDays(-7), _booking.DepositDueDate);
+        }
+
+        [Fact]
+        // A guest can no longer change a paid booking (US-50), so this goes through reception.
+        public async Task ChangeByStaffAsync_DepositAlreadyPaid_KeepsTheDueDate()
+        {
+            DateOnly paidDueDate = Today.AddDays(-5);
+            _booking.Status = BookingState.Confirmed;
+            _booking.DepositDueDate = paidDueDate;
+
+            await _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 2), StaffUserId);
+
+            Assert.Equal(paidDueDate, _booking.DepositDueDate);
         }
 
         [Fact]
@@ -430,6 +456,7 @@ namespace Vakantiepark.UnitTests
         public async Task GetCancellationQuoteForStaffAsync_FreeCancellation_UsesBookerWording()
         {
             SetArrival(60);
+            _booking.Status = BookingState.Confirmed;
 
             CancellationQuoteResponse quote = await _sut.GetCancellationQuoteForStaffAsync(_booking.Id);
 
@@ -442,6 +469,7 @@ namespace Vakantiepark.UnitTests
         public async Task GetCancellationQuote_NoRefundPeriod_UsesRoleSpecificWordingAndKeepsTouristTaxRefund()
         {
             SetArrival(6);
+            _booking.Status = BookingState.Confirmed;
 
             CancellationQuoteResponse guestQuote = await _sut.GetCancellationQuoteAsync(Access(), null);
             CancellationQuoteResponse staffQuote = await _sut.GetCancellationQuoteForStaffAsync(_booking.Id);
@@ -458,12 +486,41 @@ namespace Vakantiepark.UnitTests
         public async Task GetCancellationQuote_DepositPeriod_UsesRoleSpecificWordingWithTheTermsInOrder()
         {
             SetArrival(20);
+            _booking.Status = BookingState.Confirmed;
 
             CancellationQuoteResponse guestQuote = await _sut.GetCancellationQuoteAsync(Access(), null);
             CancellationQuoteResponse staffQuote = await _sut.GetCancellationQuoteForStaffAsync(_booking.Id);
 
             Assert.StartsWith("Je annuleert 7 tot 30 dagen voor aankomst.", guestQuote.Explanation);
             Assert.StartsWith("Je annuleert een boeking tussen de 7 en 30 dagen voor aankomst. De boeker krijgt de rest terug", staffQuote.Explanation);
+        }
+
+        [Fact]
+        public async Task GetCancellationQuote_DepositNotPaid_SaysNothingIsRefunded()
+        {
+            SetArrival(60);
+            _booking.Status = BookingState.AwaitingDeposit;
+
+            CancellationQuoteResponse quote = await _sut.GetCancellationQuoteAsync(Access(), null);
+
+            Assert.Equal(0m, quote.CancellationFee);
+            Assert.Equal("Je hebt de aanbetaling nog niet betaald. Annuleren is kosteloos: je hoeft niets te betalen en er wordt niets terugbetaald.", quote.Explanation);
+        }
+
+        [Fact]
+        public async Task CancelByStaffAsync_DepositLate_EmailSaysTheParkCancelledForTheDeposit()
+        {
+            SetArrival(60);
+            _booking.Status = BookingState.AwaitingDeposit;
+            _booking.DepositDueDate = Today.AddDays(-1);
+
+            await _sut.CancelByStaffAsync(_booking.Id, new StaffCancelBookingRequest() { Reason = "Aanbetaling niet ontvangen" }, StaffUserId);
+
+            _emailSender.Verify(x => x.SendAsync(
+                "jan@example.nl",
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.Is<string>(text => text.Contains("We hebben je boeking geannuleerd omdat de aanbetaling niet op tijd binnen was. Je hoeft niets te betalen."))), Times.Once);
         }
 
         [Fact]
