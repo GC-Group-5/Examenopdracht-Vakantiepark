@@ -18,5 +18,6 @@ namespace Vakantiepark.UI.Application.Interfaces
         Task<ApiResponse<ReservationDetailResponse>> ChangeAsync(Guid id, StaffChangeBookingRequest request);
         Task<ApiResponse<CancellationQuoteResponse>> GetCancellationQuoteAsync(Guid id);
         Task<ApiResponse<ReservationDetailResponse>> CancelAsync(Guid id, StaffCancelBookingRequest request);
+        Task<ApiResponse<ReservationDetailResponse>> CheckOutAsync(Guid id, StaffCheckOutRequest request);
     }
 }

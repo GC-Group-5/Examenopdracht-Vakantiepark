@@ -27,6 +27,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
             builder.Property(x => x.TotalPrice).HasPrecision(18, 2);
             builder.Property(x => x.Deposit).HasPrecision(18, 2);
             builder.Property(x => x.SecurityDeposit).HasPrecision(18, 2);
+            builder.Property(x => x.SecurityDepositReturned).HasPrecision(18, 2);
             builder.Property(x => x.CancellationFee).HasPrecision(18, 2);
             builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             builder.HasIndex(x => x.Status);
