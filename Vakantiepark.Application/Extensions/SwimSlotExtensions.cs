@@ -49,16 +49,11 @@ namespace Vakantiepark.Application.Extensions
             return slot.Date > parkToday || slot.StartTime > TimeOnly.FromDateTime(parkNow.DateTime);
         }
 
-        public static SwimSlotResponse ToResponse(this SwimSlot slot, Guid bookingId, int maxPeople)
+        public static SwimSlotResponse ToResponse(this SwimSlot slot)
         {
             int occupiedPeople = slot.Reservations
                 .Where(reservation => reservation.DeletedAt is null && reservation.Booking.DeletedAt is null)
                 .Sum(reservation => reservation.NumberOfPeople);
-            SwimReservation? ownReservation = slot.Reservations
-                .Where(reservation => reservation.DeletedAt is null
-                    && reservation.Booking.DeletedAt is null
-                    && reservation.BookingId == bookingId)
-                .FirstOrDefault();
             int remainingPlaces = Math.Max(0, slot.Capacity - occupiedPeople);
 
             return new SwimSlotResponse
@@ -69,9 +64,6 @@ namespace Vakantiepark.Application.Extensions
                 Capacity = slot.Capacity,
                 OccupiedPeople = occupiedPeople,
                 RemainingPlaces = remainingPlaces,
-                MaxPeople = Math.Min(maxPeople, remainingPlaces),
-                ReservationId = ownReservation?.Id,
-                ReservedPeople = ownReservation?.NumberOfPeople,
                 IsFull = remainingPlaces == 0,
             };
         }

@@ -165,66 +165,6 @@ namespace Vakantiepark.IntegrationTests
             Assert.Single(storedSlots[1].Reservations);
         }
 
-        [Fact]
-        public async Task TryAddReservationAsync_LimitsTotalPeoplePerBookingPerDay_AndSerializesConcurrentSlots()
-        {
-            DateOnly date = new DateOnly(2027, 7, 15);
-            Accommodation firstUnit = TestData.CreateUnit();
-            Accommodation secondUnit = TestData.CreateUnit();
-            Booking splitBooking = TestData.CreateBooking(firstUnit.Id, date, date.AddDays(2));
-            Booking concurrentBooking = TestData.CreateBooking(secondUnit.Id, date, date.AddDays(2));
-            splitBooking.NumberOfGuests = 4;
-            concurrentBooking.NumberOfGuests = 4;
-            List<SwimSlot> slots = CreateSlots(date);
-            slots.Add(new SwimSlot
-            {
-                Id = Guid.NewGuid(),
-                Date = date,
-                StartTime = new TimeOnly(12, 0),
-                EndTime = new TimeOnly(13, 30),
-                Capacity = 80,
-            });
-
-            await using (ApplicationDBContext setup = Database.CreateContext())
-            {
-                setup.Accommodations.AddRange(firstUnit, secondUnit);
-                setup.Bookings.AddRange(splitBooking, concurrentBooking);
-                await new SwimSlotRepository(setup).TryAddRangeAsync(slots);
-            }
-
-            Assert.Equal(SwimReservationAttempt.Created, await ReserveAsync(splitBooking.Id, slots[0].Id, 2));
-            Assert.Equal(SwimReservationAttempt.Created, await ReserveAsync(splitBooking.Id, slots[1].Id, 2));
-            Assert.Equal(SwimReservationAttempt.DailyLimitReached, await ReserveAsync(splitBooking.Id, slots[2].Id, 1));
-
-            Task<SwimReservationAttempt> firstConcurrent = ReserveAsync(concurrentBooking.Id, slots[0].Id, 3);
-            Task<SwimReservationAttempt> secondConcurrent = ReserveAsync(concurrentBooking.Id, slots[1].Id, 3);
-            SwimReservationAttempt[] concurrentResults = await Task.WhenAll(firstConcurrent, secondConcurrent);
-
-            Assert.Single(concurrentResults, result => result == SwimReservationAttempt.Created);
-            Assert.Single(concurrentResults, result => result == SwimReservationAttempt.DailyLimitReached);
-
-            await using ApplicationDBContext readContext = Database.CreateContext();
-            List<SwimSlot> storedSlots = await new SwimSlotRepository(readContext).GetByDateWithReservationsAsync(date);
-            Assert.Equal(4, storedSlots.SelectMany(slot => slot.Reservations)
-                .Where(reservation => reservation.BookingId == splitBooking.Id)
-                .Sum(reservation => reservation.NumberOfPeople));
-            Assert.Equal(3, storedSlots.SelectMany(slot => slot.Reservations)
-                .Where(reservation => reservation.BookingId == concurrentBooking.Id)
-                .Sum(reservation => reservation.NumberOfPeople));
-
-            async Task<SwimReservationAttempt> ReserveAsync(Guid bookingId, Guid slotId, int numberOfPeople)
-            {
-                await using ApplicationDBContext context = Database.CreateContext();
-                return await new SwimSlotRepository(context).TryAddReservationAsync(new SwimReservation
-                {
-                    Id = Guid.NewGuid(),
-                    SwimSlotId = slotId,
-                    BookingId = bookingId,
-                    NumberOfPeople = numberOfPeople,
-                });
-            }
-        }
-
         private static List<SwimSlot> CreateSlots(DateOnly date) =>
         [
             new SwimSlot { Id = Guid.NewGuid(), Date = date, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 30), Capacity = 80 },

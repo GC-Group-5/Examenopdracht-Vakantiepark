@@ -31,7 +31,7 @@ namespace Vakantiepark.API.Controllers
         [Authorize(Roles = Roles.Beheerder)]
         public async Task<IActionResult> CancelReservationAsync(Guid reservationId)
             => await RunAsync(
-                () => SwimSlotService.CancelReservationAsync(reservationId, null),
+                () => SwimSlotService.CancelReservationAsync(reservationId),
                 "De zwembadreservering is geannuleerd.");
     }
 }

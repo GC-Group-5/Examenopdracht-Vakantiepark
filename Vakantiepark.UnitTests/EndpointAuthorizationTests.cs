@@ -103,7 +103,7 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public void SwimSlotReservationCancellation_IsForGuestsOnly()
+        public void SwimmingAvailability_IsForGuestsOnly()
         {
             AuthorizeAttribute? controller = typeof(SwimSlotController).GetCustomAttribute<AuthorizeAttribute>();
 
