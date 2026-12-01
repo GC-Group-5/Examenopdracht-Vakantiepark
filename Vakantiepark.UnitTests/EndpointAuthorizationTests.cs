@@ -98,5 +98,14 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal(Roles.Beheerder, attribute?.Roles);
         }
+
+        // US-29: only the beheerder creates and blocks staff accounts.
+        [Fact]
+        public void Users_OnlyForBeheerder()
+        {
+            AuthorizeAttribute? attribute = typeof(UserController).GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.Beheerder, attribute?.Roles);
+        }
     }
 }
