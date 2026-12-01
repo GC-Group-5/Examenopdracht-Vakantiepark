@@ -27,6 +27,7 @@ namespace Vakantiepark.Application
             services.AddScoped<IAccommodationSearchService, AccommodationSearchService>();
             services.AddScoped<IMaintenancePeriodService, MaintenancePeriodService>();
             services.AddScoped<IReservationService, ReservationService>();
+            services.AddScoped<ICheckOutService, CheckOutService>();
             services.AddScoped<IParkFacilityService, ParkFacilityService>();
             services.AddScoped<IOccupancyService, OccupancyService>();
             services.AddScoped<IParkSettingsService, ParkSettingsService>();

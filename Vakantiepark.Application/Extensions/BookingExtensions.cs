@@ -13,7 +13,7 @@ namespace Vakantiepark.Application.Extensions
     public static class BookingExtensions
     {
         // The main booker and every fellow traveller with a name become a BookingGuest.
-                public static Booking ToEntity(this CreateBookingRequest request, Guid accommodationUnitId, string bookingNumber, PriceSpecificationResponse price, ParkSettings settings, AccommodationCategory category, DateOnly today)
+        public static Booking ToEntity(this CreateBookingRequest request, Guid accommodationUnitId, string bookingNumber, PriceSpecificationResponse price, ParkSettings settings, AccommodationCategory category, DateOnly today)
             => new Booking()
             {
                 BookingNumber = bookingNumber,

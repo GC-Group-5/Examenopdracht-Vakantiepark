@@ -562,6 +562,35 @@ namespace Vakantiepark.UnitTests
             Assert.Empty(_booking.Changes);
         }
 
+        [Theory]
+        [InlineData(BookingState.CheckedIn)]
+        [InlineData(BookingState.CheckedOut)]
+        public async Task ChangeByStaffAsync_CheckedInOrOut_IsRefusedAndNothingIsSaved(BookingState state)
+        {
+            _booking.Status = state;
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 2), StaffUserId));
+
+            Assert.Equal(BookingService.CheckedInOrOutMessage, exception.Message);
+            _bookingRepository.Verify(x => x.TryUpdateAsync(It.IsAny<Booking>(), It.IsAny<List<BookingGuest>>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData(BookingState.CheckedIn)]
+        [InlineData(BookingState.CheckedOut)]
+        public async Task CancelByStaffAsync_CheckedInOrOut_IsRefusedAndNothingIsSaved(BookingState state)
+        {
+            _booking.Status = state;
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.CancelByStaffAsync(_booking.Id, new StaffCancelBookingRequest() { Reason = "Gast ziek" }, StaffUserId));
+
+            Assert.Equal(BookingService.CheckedInOrOutMessage, exception.Message);
+            _bookingRepository.Verify(x => x.CancelAsync(It.IsAny<Booking>(), It.IsAny<decimal>()), Times.Never);
+            Assert.Empty(_booking.Changes);
+        }
+
         [Fact]
         public async Task CancelByStaffAsync_AlreadyCancelled_SaysSo()
         {
@@ -632,6 +661,20 @@ namespace Vakantiepark.UnitTests
             Assert.True(result.CurrentTypeFull);
             Assert.All(result.Types[0].Units, unit => Assert.Equal(UnitAvailability.PastNiet, unit.Availability));
             Assert.Equal(_largerType.Slug, result.Types[1].TypeSlug);
+        }
+
+        [Fact]
+        public async Task GetChangeOptionsAsync_OwnTypeFull_NeverOffersACampingPitchForAHolidayHome()
+        {
+            AccommodationType pitchType = TestData.CreateAccommodationType(type => { type.Slug = "camperplaats-xl"; type.Name = "Camperplaats XL"; type.Category = AccommodationCategory.CampingPitch; });
+            Accommodation pitch = TestData.CreateAccommodation("CPX-01", zone: "Veld", configure: unit => { unit.Type = pitchType; unit.MaxPersons = 8; });
+            _typeRepository.Setup(x => x.GetAllAsync()).ReturnsAsync(() => [_type, _largerType, pitchType]);
+            _unitRepository.Setup(x => x.GetAllWithDetailsAsync()).ReturnsAsync(() => [_currentUnit, _otherUnit, _largerUnit, pitch]);
+            _unitRepository.Setup(x => x.GetInServiceUnitsAsync(pitchType.Slug, It.IsAny<DateOnly>(), It.IsAny<DateOnly>())).ReturnsAsync(() => [pitch]);
+
+            ChangeOptionsResponse result = await _sut.GetChangeOptionsAsync(_booking.Id, _booking.ArrivalDate, _booking.DepartureDate, 8);
+
+            Assert.Equal([_type.Slug, _largerType.Slug], result.Types.Select(option => option.TypeSlug));
         }
 
         [Fact]

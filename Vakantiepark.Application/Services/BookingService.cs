@@ -34,6 +34,7 @@ namespace Vakantiepark.Application.Services
         public const string ReservationNotFoundMessage = "Deze reservering bestaat niet.";
         public const string ReasonRequiredMessage = "Vul een reden voor de annulering in.";
         public const string StayEndedMessage = "Een afgelopen verblijf kan niet meer geannuleerd worden.";
+        public const string CheckedInOrOutMessage = "Een ingecheckte of uitgecheckte boeking kan niet meer gewijzigd of geannuleerd worden.";
 
         private readonly IBookingRepository BookingRepository;
         private readonly IAccommodationUnitRepository AccommodationUnitRepository;
@@ -293,7 +294,8 @@ namespace Vakantiepark.Application.Services
         }
 
         // US-51: every unit of the booking's own type with whether it can take the change, before saving.
-        // When none of them can, the other types with at least one unit that can are added as alternatives.
+        // When none of them can, the other types with at least one unit that can are added as alternatives,
+        // only of the same kind: a holiday home is never offered a camping pitch, nor the other way round.
         public async Task<ChangeOptionsResponse> GetChangeOptionsAsync(Guid bookingId, DateOnly arrivalDate, DateOnly departureDate, int numberOfGuests)
         {
             Booking booking = await FindReservationAsync(bookingId);
@@ -308,7 +310,7 @@ namespace Vakantiepark.Application.Services
 
             List<ChangeOptionTypeResponse> types = [ownType];
             IEnumerable<AccommodationType> otherTypes = (await AccommodationTypeRepository.GetAllAsync())
-                .Where(type => type.Id != currentType.Id)
+                .Where(type => type.Id != currentType.Id && type.Category == currentType.Category)
                 .OrderBy(type => type.Name);
 
             foreach (AccommodationType type in otherTypes)
@@ -393,7 +395,8 @@ namespace Vakantiepark.Application.Services
             mainBooker.BirthDate = request.BirthDate;
         }
 
-        // Staff may open any booking, but never change one that is already cancelled.
+        // Staff may open any booking, but never change or cancel one that is cancelled, checked in or checked out:
+        // after check-in the guest is in the unit, after check-out the deposit and damage are settled (US-49).
         private async Task<Booking> FindReservationAsync(Guid bookingId)
         {
             Booking booking = await BookingRepository.GetByIdWithDetailsAsync(bookingId)
@@ -401,6 +404,9 @@ namespace Vakantiepark.Application.Services
 
             if (booking.DeletedAt is not null)
                 throw new ArgumentException(AlreadyCancelledMessage);
+
+            if (booking.Status is BookingState.CheckedIn or BookingState.CheckedOut)
+                throw new ArgumentException(CheckedInOrOutMessage);
 
             return booking;
         }

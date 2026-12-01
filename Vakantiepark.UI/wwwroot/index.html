@@ -23,6 +23,13 @@
     <script>
         window.getScrollPosition = () => window.scrollY;
         window.setScrollPosition = position => window.scrollTo({ top: position, behavior: "instant" });
+        // US-21: tells the app (ConnectionState) when the connection goes away or comes back.
+        window.watchConnection = app => {
+            const notify = () => app.invokeMethodAsync("OnConnectionChanged", navigator.onLine);
+            window.addEventListener("online", notify);
+            window.addEventListener("offline", notify);
+            return navigator.onLine;
+        };
         // US-56: true when the site runs as the installed guest app; navigator.standalone is the iPhone variant.
         window.isInstalledApp = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
