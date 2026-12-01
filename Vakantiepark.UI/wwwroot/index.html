@@ -30,6 +30,8 @@
             window.addEventListener("offline", notify);
             return navigator.onLine;
         };
+        // US-56: true when the site runs as the installed guest app; navigator.standalone is the iPhone variant.
+        window.isInstalledApp = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
         if ('serviceWorker' in navigator)
             navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
