@@ -70,8 +70,50 @@
             @if (mode == Mode.View && !IsCancelled)
             {
                 <div class="d-flex flex-wrap gap-2 mt-4">
-                    <button type="button" class="btn btn-du" @onclick="StartChangeAsync" disabled="@isBusy">Wijzigen</button>
-                    <button type="button" class="btn btn-du-light text-danger" @onclick="StartCancelAsync" disabled="@isBusy">Annuleren</button>
+                    @if (CanChangeOrCancel)
+                    {
+                        <button type="button" class="btn btn-du" @onclick="StartChangeAsync" disabled="@isBusy">Wijzigen</button>
+                        <button type="button" class="btn btn-du-light text-danger" @onclick="StartCancelAsync" disabled="@isBusy">Annuleren</button>
+                    }
+                    @if (reservation.Status == BookingStatuses.Ingecheckt)
+                    {
+                        <button type="button" class="btn btn-du" @onclick="StartCheckOut" disabled="@isBusy">Uitchecken</button>
+                    }
+                </div>
+            }
+
+            @if (mode == Mode.CheckOut)
+            {
+                @* US-49: the full deposit is the default; a lower amount needs a note about the damage. *@
+                <EditForm Model="checkOutRequest" OnValidSubmit="ConfirmCheckOutAsync" class="detail-meta-card mt-4">
+                    <DataAnnotationsValidator />
+                    <h2 class="h4 mb-1">Gast uitchecken</h2>
+                    <p class="text-muted-du small">Borg van deze boeking: @reservation.SecurityDeposit.ToString("C")</p>
+
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="checkout-keys" class="form-check-input" @bind-Value="checkOutRequest.KeysReturned" />
+                        <label class="form-check-label" for="checkout-keys">Sleutels zijn ingeleverd</label>
+                    </div>
+
+                    <label class="form-label fw-semibold" for="checkout-deposit">Borg terug naar de gast</label>
+                    <InputNumber id="checkout-deposit" class="form-control" step="0.01" min="0" max="@reservation.SecurityDeposit" @bind-Value="checkOutRequest.SecurityDepositReturned" />
+                    <div class="form-text">Bij schade vul je een lager bedrag in; dan is een notitie verplicht.</div>
+
+                    <label class="form-label fw-semibold mt-3" for="checkout-note">Notitie</label>
+                    <InputTextArea id="checkout-note" class="form-control" rows="3" @bind-Value="checkOutRequest.Note" />
+                    <ValidationMessage For="() => checkOutRequest.Note" />
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="btn btn-du" disabled="@isBusy">@(isBusy ? "Bezig met uitchecken…" : "Uitchecken bevestigen")</button>
+                        <button type="button" class="btn btn-du-light" @onclick="CloseAction" disabled="@isBusy">Terug</button>
+                    </div>
+                </EditForm>
+            }
+
+            @if (reservation.Status == BookingStatuses.Uitgecheckt && reservation.SecurityDepositReturned is decimal returned)
+            {
+                <div class="detail-meta-card mt-4">
+                    <strong>Uitgecheckt:</strong> sleutels ingeleverd, borg terug @returned.ToString("C") van @reservation.SecurityDeposit.ToString("C")
                 </div>
             }
 
@@ -215,7 +257,7 @@
                                 @change.Description
                                 @if (change.Reason is not null)
                                 {
-                                    <br /><span class="text-muted-du">Reden: @change.Reason</span>
+                                    <br /><span class="text-muted-du">Toelichting: @change.Reason</span>
                                 }
                             </li>
                         }
@@ -230,13 +272,14 @@
     [Parameter]
     public Guid Id { get; set; }
 
-    private enum Mode { View, Change, Cancel }
+    private enum Mode { View, Change, Cancel, CheckOut }
 
     private ReservationDetailResponse? reservation;
     private string? errorMessage;
     private Mode mode = Mode.View;
     private StaffChangeBookingRequest changeRequest = new StaffChangeBookingRequest();
     private StaffCancelBookingRequest cancelRequest = new StaffCancelBookingRequest();
+    private StaffCheckOutRequest checkOutRequest = new StaffCheckOutRequest();
     private CancellationQuoteResponse? cancelQuote;
     private ChangeOptionsResponse? changeOptions;
     private (DateOnly ArrivalDate, DateOnly DepartureDate, int NumberOfGuests)? optionsCheckedFor;
@@ -247,6 +290,9 @@
     private string? successMessage;
 
     private bool IsCancelled => reservation?.Status == BookingStatuses.Geannuleerd;
+
+    // The API refuses these as well; once the guest is checked in or out, reception handles it at the desk.
+    private bool CanChangeOrCancel => reservation?.Status is not (BookingStatuses.Ingecheckt or BookingStatuses.Uitgecheckt);
 
     private static string CleanedByText(ReservationDetailResponse reservation)
         => reservation.CleanedAt is DateTime cleanedAt
@@ -370,7 +416,20 @@
     private async Task ConfirmCancelAsync()
         => await SaveAsync(() => ReservationService.CancelAsync(Id, cancelRequest), "De reservering is geannuleerd. De gast krijgt een e-mail.");
 
-    // Both actions return the reservation as it is now, so the details and the log update at once.
+    private void StartCheckOut()
+    {
+        if (reservation is null)
+            return;
+
+        ClearMessages();
+        checkOutRequest = new StaffCheckOutRequest() { SecurityDepositReturned = reservation.SecurityDeposit };
+        mode = Mode.CheckOut;
+    }
+
+    private async Task ConfirmCheckOutAsync()
+        => await SaveAsync(() => ReservationService.CheckOutAsync(Id, checkOutRequest), "De gast is uitgecheckt.");
+
+    // All actions return the reservation as it is now, so the details and the log update at once.
     private async Task SaveAsync(Func<Task<ApiResponse<ReservationDetailResponse>>> save, string doneMessage)
     {
         isBusy = true;
