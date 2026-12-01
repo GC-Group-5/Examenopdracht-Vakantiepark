@@ -5,19 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Zwembadreservering geannuleerd</title>
 </head>
-<body style="margin:0; padding:24px; background-color:#f7f4ec; font-family:Arial, sans-serif; color:#183129; line-height:1.5;">
-    <main style="max-width:600px; margin:0 auto; padding:28px; background-color:#ffffff; border:1px solid #dfe5dc; border-top:5px solid #49a8aa; border-radius:16px;">
-        <p style="margin:0 0 8px; color:#0b5d3b; font-size:12px; font-weight:bold; letter-spacing:2px; text-transform:uppercase;">Zwembad</p>
-        <h1 style="margin:0 0 16px; color:#073d2b; font-size:26px;">Je zwemmoment is geannuleerd</h1>
-        <p>Beste {{Name}},</p>
-        <p>De zwembadreservering voor {{NumberOfPeople}} personen is geannuleerd.</p>
-        <p style="padding:16px; background-color:#f7f4ec; border-radius:8px;">
-            <strong>Dag:</strong> {{Date}}<br>
-            <strong>Tijd:</strong> {{StartTime}} – {{EndTime}}<br>
-            <strong>Boekingsnummer:</strong> {{BookingNumber}}
-        </p>
-        <p>Je kunt via Mijn boeking een ander zwemmoment reserveren.</p>
-        <p>Vakantiepark D'r op Uut</p>
-    </main>
+<!-- Same colours and fonts as the website; email clients need inline styles. -->
+<body style="margin:0; padding:0; background-color:#f7f4ec; font-family:Inter, -apple-system, 'Segoe UI', Arial, sans-serif; color:#183129; line-height:1.5;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f7f4ec;">
+        <tr>
+            <td align="center" style="padding:32px 16px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+                    <tr>
+                        <td style="padding:0 0 20px;">
+                            <span style="font-family:Georgia, 'Times New Roman', serif; font-size:26px; font-weight:bold; color:#073d2b;">Vakantiepark D'r op Uut</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#ffffff; border:1px solid #dfe5dc; border-top:5px solid #49a8aa; border-radius:16px; padding:32px;">
+                            <p style="margin:0 0 8px; font-size:12px; letter-spacing:3px; text-transform:uppercase; font-weight:800; color:#0b5d3b;">Zwembadreservering geannuleerd</p>
+                            <h1 style="margin:0 0 16px; font-family:Georgia, 'Times New Roman', serif; font-size:28px; line-height:1.2; color:#073d2b;">Je zwemmoment is geannuleerd, {{Name}}</h1>
+                            <p style="margin:0 0 24px; color:#6e786f;">De zwembadreservering is geannuleerd. Hieronder vind je de gegevens van het vervallen moment.</p>
+
+                            <h2 style="margin:0 0 12px; font-family:Georgia, 'Times New Roman', serif; font-size:20px; color:#073d2b;">Geannuleerd zwemmoment</h2>
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px; font-size:15px;">
+                                <tr><td style="padding:8px 0; border-bottom:1px solid #dfe5dc; color:#6e786f; width:40%;">Dag</td><td style="padding:8px 0; border-bottom:1px solid #dfe5dc; font-weight:600;">{{Date}}</td></tr>
+                                <tr><td style="padding:8px 0; border-bottom:1px solid #dfe5dc; color:#6e786f;">Tijd</td><td style="padding:8px 0; border-bottom:1px solid #dfe5dc;">{{StartTime}} – {{EndTime}}</td></tr>
+                                <tr><td style="padding:8px 0; border-bottom:1px solid #dfe5dc; color:#6e786f;">Aantal personen</td><td style="padding:8px 0; border-bottom:1px solid #dfe5dc;">{{NumberOfPeople}}</td></tr>
+                                <tr><td style="padding:8px 0; color:#6e786f;">Boekingsnummer</td><td style="padding:8px 0;">{{BookingNumber}}</td></tr>
+                            </table>
+
+                            <p style="margin:0 0 12px;">Je kunt in Mijn boeking een ander zwemmoment reserveren.</p>
+                            <p style="margin:0; font-family:Georgia, 'Times New Roman', serif; font-size:17px; color:#073d2b;">Hopelijk tot snel in het zwembad!</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:20px 8px 0; text-align:center; font-size:12px; color:#6e786f;">
+                            Vakantiepark D'r op Uut · Je ontvangt deze e-mail omdat je een zwemmoment hebt gereserveerd.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>
