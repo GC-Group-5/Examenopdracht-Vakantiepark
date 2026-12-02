@@ -24,6 +24,15 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Where(x => x.DeletedAt == null && x.BookingId == bookingId && x.SwimSlot.Date == date)
                 .SumAsync(x => x.NumberOfPeople);
 
+        public async Task<List<SwimReservation>> GetActiveBySlotIdsAsync(List<Guid> swimSlotIds)
+            => await Set
+                .Include(x => x.SwimSlot)
+                .Include(x => x.Booking)
+                .Where(x => x.DeletedAt == null && swimSlotIds.Contains(x.SwimSlotId))
+                .OrderBy(x => x.SwimSlot.Date)
+                .ThenBy(x => x.SwimSlot.StartTime)
+                .ToListAsync();
+
         public async Task<SwimReservationResult> TryReserveAsync(SwimReservation reservation, int maxPlacesPerDay)
         {
             await using IDbContextTransaction transaction = await Context.Database.BeginTransactionAsync();

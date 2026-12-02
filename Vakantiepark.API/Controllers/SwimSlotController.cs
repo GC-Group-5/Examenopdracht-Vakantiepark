@@ -27,7 +27,7 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetDaysAsync()
         {
             if (!Guid.TryParse(User.FindFirstValue(ClaimNames.BookingId), out Guid bookingId))
-                return Unauthorized(ApiResponse<List<DateOnly>>.Fail());
+                return Unauthorized(ApiResponse<List<SwimDayOptionResponse>>.Fail());
 
             return await RunAsync(() => SwimSlotService.GetDaysAsync(bookingId));
         }

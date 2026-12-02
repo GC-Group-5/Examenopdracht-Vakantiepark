@@ -5,30 +5,6 @@ namespace Vakantiepark.Application.Extensions
 {
     public static class SwimSlotExtensions
     {
-        // Slots follow each other from opening time; a slot that would run past closing time is left out.
-        public static List<SwimSlot> CreateSwimSlots(this ParkSettings settings, DateOnly date)
-        {
-            if (settings.SwimSlotMinutes <= 0)
-                throw new InvalidOperationException("The swim slot duration must be positive.");
-
-            TimeSpan duration = TimeSpan.FromMinutes(settings.SwimSlotMinutes);
-            TimeSpan closesAt = settings.PoolClosesAt.ToTimeSpan();
-            List<SwimSlot> slots = [];
-
-            for (TimeSpan start = settings.PoolOpensAt.ToTimeSpan(); start + duration <= closesAt; start += duration)
-            {
-                slots.Add(new SwimSlot
-                {
-                    Date = date,
-                    StartTime = TimeOnly.FromTimeSpan(start),
-                    EndTime = TimeOnly.FromTimeSpan(start + duration),
-                    Capacity = settings.SwimSlotDefaultCapacity,
-                });
-            }
-
-            return slots;
-        }
-
         // A guest sees a slot only when it has not started yet and lies between his arrival and departure time.
         public static bool IsAvailableTo(this SwimSlot slot, Booking booking, DateTimeOffset parkNow)
         {
