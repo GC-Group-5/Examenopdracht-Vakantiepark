@@ -14,11 +14,13 @@ namespace Vakantiepark.Application.Services
         private const string TemplatePhotoUrl = "img/placeholder-image.svg";
 
         private readonly IParkFacilityRepository ParkFacilityRepository;
+        private readonly IRepository<ParkSettings> ParkSettingsRepository;
         private readonly TimeProvider TimeProvider;
 
-        public ParkFacilityService(IParkFacilityRepository parkFacilityRepository, TimeProvider timeProvider)
+        public ParkFacilityService(IParkFacilityRepository parkFacilityRepository, IRepository<ParkSettings> parkSettingsRepository, TimeProvider timeProvider)
         {
             ParkFacilityRepository = parkFacilityRepository;
+            ParkSettingsRepository = parkSettingsRepository;
             TimeProvider = timeProvider;
         }
 
@@ -34,6 +36,14 @@ namespace Vakantiepark.Application.Services
                 .ThenBy(facility => facility.Name)
                 .Select(facility => facility.ToResponse(parkNow))
                 .ToList();
+        }
+
+        public async Task<string> GetFaultPhoneNumberAsync()
+        {
+            ParkSettings settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
+                ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
+
+            return settings.FaultPhoneNumber;
         }
 
         public async Task<ParkFacilityResponse> CreateAsync(ParkFacilityUpsertRequest request)
