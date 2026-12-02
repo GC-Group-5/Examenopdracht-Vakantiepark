@@ -858,6 +858,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("security_deposit");
 
+                    b.Property<int>("SwimCancellationMinutesBeforeStart")
+                        .HasColumnType("integer")
+                        .HasColumnName("swim_cancellation_minutes_before_start");
+
                     b.Property<int>("SwimSlotDefaultCapacity")
                         .HasColumnType("integer")
                         .HasColumnName("swim_slot_default_capacity");

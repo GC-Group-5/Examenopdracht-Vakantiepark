@@ -100,10 +100,95 @@ namespace Vakantiepark.Application.Services
                 throw new ArgumentException(SlotFullMessage);
 
             if (result == SwimReservationResult.DailyLimitReached)
-                throw new ArgumentException($"Per dag kun je in totaal {booking.NumberOfGuests} plekken reserveren, zoveel personen als er op je boeking staan. Kies minder personen.");
+                throw new ArgumentException($"{CreateSwimReservationRequestValidation.DailyLimitMessage(booking.NumberOfGuests)} Kies minder personen.");
 
             return await GetDayAsync(booking, slot.Date, parkNow);
         }
+
+        // US-24: upcoming and past apart; a cancelled reservation is gone, the places are free again.
+        public async Task<MySwimReservationsResponse> GetMyReservationsAsync(Guid bookingId)
+        {
+            Booking booking = await GetBookingAsync(bookingId);
+            ParkSettings settings = await GetSettingsAsync();
+            DateTimeOffset parkNow = TimeProvider.GetParkNow();
+
+            List<SwimReservation> reservations = await SwimReservationRepository.GetByBookingWithSlotAsync(booking.Id);
+            return ToMyReservations(reservations, settings, parkNow);
+        }
+
+        // The guest cancels himself, so no email: he knows what he did.
+        public async Task<MySwimReservationsResponse> CancelMyReservationAsync(Guid bookingId, Guid reservationId)
+        {
+            SwimReservation reservation = await FindOwnReservationAsync(bookingId, reservationId);
+            ParkSettings settings = await GetSettingsAsync();
+            DateTimeOffset parkNow = TimeProvider.GetParkNow();
+
+            reservation.SwimSlot.ValidateCancel(settings, parkNow);
+            await SwimReservationRepository.CancelAsync(reservation);
+
+            List<SwimReservation> rest = await SwimReservationRepository.GetByBookingWithSlotAsync(bookingId);
+            return ToMyReservations(rest, settings, parkNow);
+        }
+
+        // One step: the checks of a new reservation (stay, started, capacity, daily limit) all run again,
+        // so a move is never safer than a fresh reservation would be.
+        public async Task<MySwimReservationsResponse> MoveMyReservationAsync(Guid bookingId, Guid reservationId, MoveSwimReservationRequest request)
+        {
+            Booking booking = await GetBookingAsync(bookingId);
+            SwimReservation reservation = await FindOwnReservationAsync(bookingId, reservationId);
+            ParkSettings settings = await GetSettingsAsync();
+            DateTimeOffset parkNow = TimeProvider.GetParkNow();
+
+            reservation.SwimSlot.ValidateMove(settings, parkNow);
+
+            if (request.TargetSwimSlotId is not Guid targetSlotId)
+                throw new ArgumentException("Kies een ander zwemmoment.");
+
+            if (targetSlotId == reservation.SwimSlotId)
+                throw new ArgumentException("Kies een ander moment dan je huidige reservering.");
+
+            SwimSlot target = await SwimSlotRepository.GetByIdAsync(targetSlotId)
+                ?? throw new KeyNotFoundException(SlotNotFoundMessage);
+
+            if (!target.IsAvailableTo(booking, parkNow))
+                throw new ArgumentException(CreateSwimReservationRequestValidation.NotDuringStayMessage);
+
+            SwimReservationResult result = await SwimReservationRepository.TryMoveAsync(reservation, targetSlotId, booking.NumberOfGuests);
+
+            if (result == SwimReservationResult.SlotFull)
+                throw new ArgumentException(SlotFullMessage);
+
+            if (result == SwimReservationResult.DailyLimitReached)
+                throw new ArgumentException($"{CreateSwimReservationRequestValidation.DailyLimitMessage(booking.NumberOfGuests)} Kies een andere dag.");
+
+            List<SwimReservation> all = await SwimReservationRepository.GetByBookingWithSlotAsync(bookingId);
+            return ToMyReservations(all, settings, parkNow);
+        }
+
+        // Someone else's reservation reads as "does not exist", so the screen never reveals other bookings.
+        private async Task<SwimReservation> FindOwnReservationAsync(Guid bookingId, Guid reservationId)
+        {
+            SwimReservation reservation = await SwimReservationRepository.GetByIdWithDetailsAsync(reservationId)
+                ?? throw new KeyNotFoundException(ReservationNotFoundMessage);
+
+            if (reservation.BookingId != bookingId)
+                throw new KeyNotFoundException(ReservationNotFoundMessage);
+
+            return reservation;
+        }
+
+        private static MySwimReservationsResponse ToMyReservations(List<SwimReservation> reservations, ParkSettings settings, DateTimeOffset parkNow)
+            => new MySwimReservationsResponse()
+            {
+                Upcoming = reservations
+                    .Where(reservation => !reservation.SwimSlot.HasStarted(parkNow))
+                    .Select(reservation => reservation.ToMyResponse(settings, parkNow))
+                    .ToList(),
+                Past = reservations
+                    .Where(reservation => reservation.SwimSlot.HasStarted(parkNow))
+                    .Select(reservation => reservation.ToMyResponse(settings, parkNow))
+                    .ToList(),
+            };
 
         // US-25: every slot of the day, also the ones that have started, so staff see who is in the water now.
         public async Task<List<SwimManagementSlotResponse>> GetManagementByDateAsync(DateOnly date)
