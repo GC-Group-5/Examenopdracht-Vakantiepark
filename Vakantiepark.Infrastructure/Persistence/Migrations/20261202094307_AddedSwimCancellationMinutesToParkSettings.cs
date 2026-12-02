@@ -15,7 +15,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                 table: "park_settings",
                 type: "integer",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 60);
         }
 
         /// <inheritdoc />

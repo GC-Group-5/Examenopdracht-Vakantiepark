@@ -1,6 +1,9 @@
 @page "/zwemmen/mijn"
 @using Vakantiepark.Shared.DTOs.Swimming
+@implements IDisposable
 @inject ISwimSlotService SwimSlotService
+@inject OfflineStorage OfflineStorage
+@inject ConnectionState ConnectionState
 
 <PageTitle>Mijn zwembadreserveringen | Vakantiepark D'r op Uut</PageTitle>
 
@@ -23,6 +26,10 @@
         }
         else
         {
+            @if (savedAt is not null)
+            {
+                <div class="alert alert-warning" role="status">Offline, laatst bijgewerkt op @savedAt.Value.ToLocalTime().ToString(DateFormats.DateAndTime).</div>
+            }
             @if (actionError is not null)
             {
                 <div class="alert alert-danger" role="alert">@actionError</div>
@@ -45,14 +52,18 @@
                             <div class="text-muted-du small">@item.StartTime.ToString(DateFormats.Time) – @item.EndTime.ToString(DateFormats.Time) · @PeopleLabel(item.NumberOfPeople)</div>
                         </div>
                         <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-du" @onclick="() => StartMoveAsync(item)" disabled="@isBusy">Verplaatsen</button>
-                            @if (item.CanCancel)
+                            @if (!item.CanCancel)
                             {
-                                <button type="button" class="btn btn-du-light text-danger" @onclick="() => AskToCancel(item)" disabled="@isBusy">Annuleren</button>
+                                <span class="badge rounded-pill text-bg-secondary">Te laat om te wijzigen</span>
+                            }
+                            else if (IsOffline)
+                            {
+                                <span class="small text-muted-du">Verplaatsen en annuleren kan weer zodra je verbinding hebt.</span>
                             }
                             else
                             {
-                                <span class="badge rounded-pill text-bg-secondary">Te laat om te annuleren</span>
+                                <button type="button" class="btn btn-du" @onclick="() => StartMoveAsync(item)" disabled="@isBusy">Verplaatsen</button>
+                                <button type="button" class="btn btn-du-light text-danger" @onclick="() => AskToCancel(item)" disabled="@isBusy">Annuleren</button>
                             }
                         </div>
                     </div>
@@ -74,9 +85,12 @@
                 }
             </LoadState>
 
-            <div class="mt-4">
-                <a class="btn btn-du-light" href="zwemmen">Kies een extra zwemmoment</a>
-            </div>
+            @if (!IsOffline)
+            {
+                <div class="mt-4">
+                    <a class="btn btn-du-light" href="zwemmen">Kies een extra zwemmoment</a>
+                </div>
+            }
 
             @* US-24: one step to another moment: pick a day, pick a time, confirm the move. *@
             @if (movingReservation is MySwimReservationResponse moving)
@@ -136,7 +150,7 @@
 @if (pendingCancel is MySwimReservationResponse cancelling)
 {
     <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="cancel-swim-title"
-         @onkeydown="OnModalKeyAsync">
+         @onkeydown="OnModalKey">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -162,6 +176,9 @@
 @code {
     private const string LoadFailedMessage = "Je zwembadreserveringen konden niet worden opgehaald. Probeer het opnieuw.";
 
+    // US-21: Mijn boeking removes it on logout, so the next guest on this phone never sees these reservations.
+    public const string OfflineKey = "mijn-zwemmen";
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
@@ -171,6 +188,9 @@
     private string? actionError;
     private string? successMessage;
     private bool isBusy;
+
+    // US-21: set when the page shows the reservations as they were last loaded on this phone.
+    private DateTime? savedAt;
 
     private MySwimReservationResponse? pendingCancel;
     private ElementReference confirmButton;
@@ -183,8 +203,13 @@
     private string? moveSlotsError;
     private Guid? selectedMoveSlotId;
 
+    // Cancelling and moving need the server, so they wait until the connection is back.
+    private bool IsOffline => !ConnectionState.IsOnline || savedAt is not null;
+
     protected override async Task OnInitializedAsync()
     {
+        ConnectionState.Changed += OnConnectionChanged;
+
         AuthenticationState state = await AuthenticationState;
         isGuest = state.User.IsInRole(Roles.Gast);
         if (!isGuest)
@@ -193,12 +218,53 @@
         await RefreshAsync();
     }
 
+    // The stored copy is only shown when the server cannot be reached, as on Mijn boeking (US-21).
     private async Task RefreshAsync()
     {
         ApiResponse<MySwimReservationsResponse> response = await SwimSlotService.GetMyReservationsAsync();
+        SavedValue<MySwimReservationsResponse>? saved = response.Succeeded || ConnectionState.IsOnline
+            ? null
+            : await OfflineStorage.GetAsync<MySwimReservationsResponse>(OfflineKey);
+
+        if (saved is not null)
+        {
+            reservations = saved.Value;
+            listError = null;
+            savedAt = saved.SavedAt;
+            return;
+        }
+
+        savedAt = null;
         reservations = response.Succeeded ? response.Value : null;
         listError = response.Succeeded ? null : response.Message ?? LoadFailedMessage;
+        await KeepForOfflineAsync();
     }
+
+    private async Task KeepForOfflineAsync()
+    {
+        if (reservations is not null)
+            await OfflineStorage.SaveAsync(OfflineKey, reservations);
+    }
+
+    // Back online: fetch the reservations again. Going offline closes an open move or cancellation.
+    private void OnConnectionChanged()
+    {
+        InvokeAsync(async () =>
+        {
+            if (ConnectionState.IsOnline && isGuest)
+                await RefreshAsync();
+            else
+            {
+                CloseMove();
+                CancelCancel();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+        => ConnectionState.Changed -= OnConnectionChanged;
 
     private void AskToCancel(MySwimReservationResponse item)
     {
@@ -231,18 +297,16 @@
         }
 
         reservations = response.Value;
+        await KeepForOfflineAsync();
         successMessage = "Je reservering is geannuleerd. De plek is meteen weer vrij voor andere gasten.";
     }
 
     // Escape closes the popup, as it does in a Bootstrap dialog. The dialog takes focus when it
     // opens, so keyboard users land straight on the confirmation buttons.
-    private async Task OnModalKeyAsync(KeyboardEventArgs args)
+    private void OnModalKey(KeyboardEventArgs args)
     {
         if (args.Key == "Escape" && !isBusy)
-        {
             CancelCancel();
-            modalFocused = false;
-        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -307,6 +371,7 @@
         }
 
         reservations = response.Value;
+        await KeepForOfflineAsync();
         CloseMove();
         successMessage = "Je zwemmoment is verplaatst.";
     }
