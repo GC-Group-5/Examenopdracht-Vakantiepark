@@ -14,13 +14,12 @@ namespace Vakantiepark.Domain.Entities
         public TimeOnly EndTime { get; set; }
 
         public int Capacity { get; set; }
+
+        // US-25: why a beheerder last changed the capacity, for example maintenance; empty while unchanged.
         public string CapacityChangeReason { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }
-
-        // Navigation Properties
-        public List<SwimReservation> Reservations { get; set; } = [];
     }
 }

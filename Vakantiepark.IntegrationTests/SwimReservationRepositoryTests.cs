@@ -1,4 +1,5 @@
-﻿using Vakantiepark.Domain.Entities;
+﻿using Microsoft.EntityFrameworkCore;
+using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Enums;
 using Vakantiepark.Infrastructure.Persistence;
 using Vakantiepark.Infrastructure.Repositories;
@@ -63,6 +64,50 @@ namespace Vakantiepark.IntegrationTests
             Assert.Equal(SwimReservationResult.Reserved, morningResult);
             Assert.Equal(SwimReservationResult.Reserved, afternoonResult);
             Assert.Equal(SwimReservationResult.DailyLimitReached, oneTooMany);
+        }
+
+        // US-12/US-25: the places of a cancelled booking are free again and it no longer shows in the overview.
+        [Fact]
+        public async Task CancelledBooking_PlacesAreFreeAndNotListed()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 15), capacity: 4);
+            Booking cancelled = await CreateBookingAsync(numberOfGuests: 4);
+            Booking other = await CreateBookingAsync(numberOfGuests: 4);
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(cancelled, slot, 4));
+            await using (ApplicationDBContext context = Database.CreateContext())
+            {
+                Booking stored = await context.Bookings.SingleAsync(x => x.Id == cancelled.Id);
+                stored.DeletedAt = DateTime.UtcNow;
+                await context.SaveChangesAsync();
+            }
+
+            SwimReservationResult result = await ReserveAsync(other, slot, 4);
+
+            Assert.Equal(SwimReservationResult.Reserved, result);
+            await using ApplicationDBContext readContext = Database.CreateContext();
+            SwimReservation listed = Assert.Single(await new SwimReservationRepository(readContext).GetBySlotIdsWithBookingAsync([slot.Id]));
+            Assert.Equal(other.BookingNumber, listed.Booking.BookingNumber);
+        }
+
+        // US-25: cancelling saves only the reservation and frees its places at once.
+        [Fact]
+        public async Task CancelAsync_FreesThePlacesForAnotherBooking()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 16), capacity: 4);
+            Booking first = await CreateBookingAsync(numberOfGuests: 4);
+            Booking second = await CreateBookingAsync(numberOfGuests: 4);
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(first, slot, 4));
+
+            await using (ApplicationDBContext context = Database.CreateContext())
+            {
+                SwimReservationRepository repository = new SwimReservationRepository(context);
+                SwimReservation reservation = Assert.Single(await repository.GetBySlotIdsWithBookingAsync([slot.Id]));
+                SwimReservation tracked = (await repository.GetByIdWithDetailsAsync(reservation.Id))!;
+                await repository.CancelAsync(tracked);
+            }
+
+            Assert.Equal(0, await ReservedInSlotAsync(slot));
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(second, slot, 4));
         }
 
         // Every call is a new context, just like two separate requests.
