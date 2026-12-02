@@ -14,6 +14,8 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
             builder.HasIndex(x => new { x.Date, x.StartTime })
                 .IsUnique()
                 .HasFilter("deleted_at IS NULL");
+
+            builder.Property(x => x.CapacityChangeReason).IsRequired().HasMaxLength(500);
         }
     }
 }

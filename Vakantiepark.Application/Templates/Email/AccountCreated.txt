@@ -1,0 +1,13 @@
+Vakantiepark D'r op Uut
+
+Welkom, {{Name}}
+
+Er is een account voor je aangemaakt in de beheeromgeving van Vakantiepark D'r op Uut.
+
+E-mailadres: {{Email}}
+TIJDELIJK WACHTWOORD: {{TemporaryPassword}}
+
+Log in op {{LoginUrl}} en kies daarna een eigen wachtwoord.
+Het tijdelijke wachtwoord is {{ValidHours}} uur geldig.
+
+Had je geen account verwacht? Laat het een beheerder weten.

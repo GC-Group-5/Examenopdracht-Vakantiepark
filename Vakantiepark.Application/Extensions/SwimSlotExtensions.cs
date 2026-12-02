@@ -25,6 +25,42 @@ namespace Vakantiepark.Application.Extensions
             return slot.Date > parkToday || slot.StartTime > TimeOnly.FromDateTime(parkNow.DateTime);
         }
 
+        // US-25: the reservations may be those of the whole day; each needs its Booking loaded.
+        public static SwimManagementSlotResponse ToManagementResponse(this SwimSlot slot, List<SwimReservation> reservations, DateTimeOffset parkNow)
+        {
+            List<SwimReservation> ofSlot = reservations.Where(reservation => reservation.SwimSlotId == slot.Id).ToList();
+            int reservedPlaces = ofSlot.Sum(reservation => reservation.NumberOfPeople);
+
+            return new SwimManagementSlotResponse()
+            {
+                Id = slot.Id,
+                Date = slot.Date,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime,
+                Capacity = slot.Capacity,
+                ReservedPlaces = reservedPlaces,
+                PlacesOverCapacity = Math.Max(reservedPlaces - slot.Capacity, 0),
+                CapacityChangeReason = slot.CapacityChangeReason,
+                HasStarted = slot.HasStarted(parkNow),
+                Reservations = ofSlot
+                    .Select(reservation => new SwimReservationResponse()
+                    {
+                        Id = reservation.Id,
+                        BookingId = reservation.BookingId,
+                        GuestName = reservation.Booking.Name,
+                        BookingNumber = reservation.Booking.BookingNumber,
+                        NumberOfPeople = reservation.NumberOfPeople,
+                    })
+                    .ToList(),
+            };
+        }
+
+        public static bool HasStarted(this SwimSlot slot, DateTimeOffset parkNow)
+        {
+            DateOnly parkToday = DateOnly.FromDateTime(parkNow.DateTime);
+            return slot.Date < parkToday || (slot.Date == parkToday && slot.StartTime <= TimeOnly.FromDateTime(parkNow.DateTime));
+        }
+
         // US-23: what is reserved comes off the capacity; a capacity lowered later never shows below zero.
         public static SwimSlotResponse ToResponse(this SwimSlot slot, int reservedPlaces) => new()
         {

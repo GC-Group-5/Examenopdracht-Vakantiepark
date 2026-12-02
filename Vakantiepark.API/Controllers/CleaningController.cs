@@ -7,8 +7,9 @@ using Vakantiepark.Shared.Constants;
 namespace Vakantiepark.API.Controllers
 {
     // US-32: the cleaner's overview. The response holds no personal data of guests.
+    // The beheerder may look along (PR #127); only a cleaner starts and finishes a cleaning.
     [ApiController]
-    [Authorize(Roles = Roles.Schoonmaker)]
+    [Authorize(Roles = Roles.CleanerPageAccess)]
     [Route("[controller]")]
     public class CleaningController : ApiControllerBase
     {
@@ -30,10 +31,12 @@ namespace Vakantiepark.API.Controllers
             => await RunAsync(() => CleaningService.GetHistoryAsync(from, to));
 
         [HttpPost("{bookingId:guid}/Start")]
+        [Authorize(Roles = Roles.Schoonmaker)]
         public async Task<IActionResult> StartAsync(Guid bookingId)
             => await RunAsync(() => CleaningService.StartAsync(bookingId, GetCleanerId()), "Schoonmaak gestart.");
 
         [HttpPost("{bookingId:guid}/Finish")]
+        [Authorize(Roles = Roles.Schoonmaker)]
         public async Task<IActionResult> FinishAsync(Guid bookingId)
             => await RunAsync(() => CleaningService.FinishAsync(bookingId, GetCleanerId()), "Huisje is schoon.");
 

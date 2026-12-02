@@ -110,7 +110,7 @@ namespace Vakantiepark.Application.Services
             };
         }
 
-        public async Task<BookingResponse> CreateAsync(CreateBookingRequest request)
+        public async Task<BookingResponse> CreateAsync(CreateBookingRequest request, Guid? staffUserId = null)
         {
             request.Validate(TimeProvider.GetToday());
 
@@ -139,6 +139,7 @@ namespace Vakantiepark.Application.Services
             foreach (Accommodation unit in candidates)
             {
                 Booking booking = request.ToEntity(unit.Id, bookingNumber, price, settings, type.Category, TimeProvider.GetToday());
+                booking.CreatedByUserId = staffUserId;
 
                 if (await BookingRepository.TryAddAsync(booking))
                 {

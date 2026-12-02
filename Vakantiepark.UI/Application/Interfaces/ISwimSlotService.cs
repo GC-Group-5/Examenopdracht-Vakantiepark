@@ -9,5 +9,10 @@ namespace Vakantiepark.UI.Application.Interfaces
         Task<ApiResponse<List<SwimDayOptionResponse>>> GetDaysAsync();
         Task<ApiResponse<SwimDayResponse>> GetByDateAsync(DateOnly date);
         Task<ApiResponse<SwimDayResponse>> ReserveAsync(Guid swimSlotId, CreateSwimReservationRequest request);
+
+        // US-25: zwembadbeheer.
+        Task<ApiResponse<List<SwimManagementSlotResponse>>> GetManagementByDateAsync(DateOnly date);
+        Task<ApiResponse<SwimManagementSlotResponse>> UpdateCapacityAsync(Guid swimSlotId, ChangeSwimSlotCapacityRequest request);
+        Task<ApiResponse<object>> CancelReservationAsync(Guid reservationId);
     }
 }

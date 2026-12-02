@@ -13,8 +13,8 @@ namespace Vakantiepark.Infrastructure.Repositories
             : base(context) { }
 
         public async Task<Dictionary<Guid, int>> GetReservedPlacesBySlotAsync(List<Guid> swimSlotIds)
-            => await Set
-                .Where(x => x.DeletedAt == null && swimSlotIds.Contains(x.SwimSlotId))
+            => await Active()
+                .Where(x => swimSlotIds.Contains(x.SwimSlotId))
                 .GroupBy(x => x.SwimSlotId)
                 .Select(group => new { SwimSlotId = group.Key, Places = group.Sum(x => x.NumberOfPeople) })
                 .ToDictionaryAsync(slot => slot.SwimSlotId, slot => slot.Places);
@@ -33,6 +33,29 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .ThenBy(x => x.SwimSlot.StartTime)
                 .ToListAsync();
 
+        public async Task<List<SwimReservation>> GetBySlotIdsWithBookingAsync(List<Guid> swimSlotIds)
+            => await Active()
+                .AsNoTracking()
+                .Where(x => swimSlotIds.Contains(x.SwimSlotId))
+                .Include(x => x.Booking)
+                .OrderBy(x => x.Booking.Name)
+                .ToListAsync();
+
+        public async Task<SwimReservation?> GetByIdWithDetailsAsync(Guid id)
+            => await Active()
+                .Include(x => x.Booking)
+                .Include(x => x.SwimSlot)
+                .SingleOrDefaultAsync(x => x.Id == id);
+
+        // Only the reservation's own columns are saved: the booking and slot loaded with it stay as they are.
+        public async Task CancelAsync(SwimReservation reservation)
+        {
+            DateTime now = DateTime.UtcNow;
+            reservation.DeletedAt = now;
+            reservation.UpdatedAt = now;
+            await Context.SaveChangesAsync();
+        }
+
         public async Task<SwimReservationResult> TryReserveAsync(SwimReservation reservation, int maxPlacesPerDay)
         {
             await using IDbContextTransaction transaction = await Context.Database.BeginTransactionAsync();
@@ -43,8 +66,8 @@ namespace Vakantiepark.Infrastructure.Repositories
             await Context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM swim_slots WHERE id = {reservation.SwimSlotId} FOR UPDATE");
 
             SwimSlot slot = await Context.SwimSlots.SingleAsync(x => x.Id == reservation.SwimSlotId);
-            int reservedInSlot = await Set
-                .Where(x => x.DeletedAt == null && x.SwimSlotId == slot.Id)
+            int reservedInSlot = await Active()
+                .Where(x => x.SwimSlotId == slot.Id)
                 .SumAsync(x => x.NumberOfPeople);
             if (reservedInSlot + reservation.NumberOfPeople > slot.Capacity)
                 return SwimReservationResult.SlotFull;
@@ -58,5 +81,9 @@ namespace Vakantiepark.Infrastructure.Repositories
             await transaction.CommitAsync();
             return SwimReservationResult.Reserved;
         }
+
+        // The places of a cancelled booking are free again (US-12), even though its reservations are kept as history.
+        private IQueryable<SwimReservation> Active()
+            => Set.Where(x => x.DeletedAt == null && x.Booking.DeletedAt == null);
     }
 }

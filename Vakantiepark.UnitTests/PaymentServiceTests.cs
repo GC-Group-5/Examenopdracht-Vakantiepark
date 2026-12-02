@@ -32,6 +32,8 @@ namespace Vakantiepark.UnitTests
                 booking.Deposit = Deposit;
                 booking.SecurityDeposit = SecurityDeposit;
                 booking.Status = BookingState.AwaitingDeposit;
+                booking.NumberOfGuests = 1;
+                booking.Guests = [new BookingGuest() { Name = "Jan Jansen", BirthDate = new DateOnly(1980, 1, 1), IsMainBooker = true }];
             });
             _bookingRepository.Setup(x => x.GetByIdWithDetailsAsync(_booking.Id)).ReturnsAsync(_booking);
             _bookingRepository
@@ -133,6 +135,29 @@ namespace Vakantiepark.UnitTests
             _booking.CancellationFee = 408.50m;
 
             Assert.Equal(408.50m - Deposit, PaymentTotals.Outstanding(_booking));
+        }
+
+        [Fact]
+        public async Task RecordAsync_RemainderWhileTravellerDetailsMissing_ThrowsAndDoesNotSave()
+        {
+            _booking.Status = BookingState.Confirmed;
+            _booking.NumberOfGuests = 3;
+            _booking.Guests.Add(new BookingGuest() { Name = "Els Jansen" });
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.RecordAsync(_booking.Id, Request(PaymentKinds.Restbedrag, 100m), _staffUserId));
+
+            Assert.Equal(RecordPaymentRequestValidation.TravellersIncompleteMessage, exception.Message);
+            _bookingRepository.Verify(x => x.AddPaymentAsync(It.IsAny<Booking>(), It.IsAny<Payment>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RecordAsync_DepositWhileTravellerDetailsMissing_IsAllowed()
+        {
+            _booking.NumberOfGuests = 3;
+
+            await _sut.RecordAsync(_booking.Id, Request(PaymentKinds.Aanbetaling, Deposit), _staffUserId);
+
+            Assert.Equal(BookingState.Confirmed, _booking.Status);
         }
 
         [Fact]

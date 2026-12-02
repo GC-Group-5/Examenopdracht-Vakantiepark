@@ -30,6 +30,12 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> VerifyLoginCodeAsync(VerifyLoginCodeRequest request)
             => await RunAsync(() => AuthService.VerifyLoginCodeAsync(request));
 
+        // US-29: no token needed; the temporary password from the account email proves who it is.
+        [HttpPost("ChangePassword")]
+        [EnableRateLimiting(RateLimitPolicies.Login)]
+        public async Task<IActionResult> ChangeTemporaryPasswordAsync(ChangeTemporaryPasswordRequest request)
+            => await RunAsync(() => AuthService.ChangeTemporaryPasswordAsync(request), "Je wachtwoord is opgeslagen.");
+
         [HttpPost("Guest")]
         [EnableRateLimiting(RateLimitPolicies.Login)]
         public async Task<IActionResult> GuestLoginAsync(GuestLoginRequest request)

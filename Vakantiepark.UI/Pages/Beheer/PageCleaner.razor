@@ -115,19 +115,22 @@
                                         <div class="small text-muted-du">@CleanedByText(unit)</div>
                                     }
 
-                                    @if (CanAct && unit.Status != CleaningStatuses.Klaar)
-                                    {
-                                        <div class="mt-auto pt-2">
-                                            @if (unit.Status == CleaningStatuses.TeSchoonmaken)
-                                            {
-                                                <button type="button" class="btn btn-du w-100" disabled="@busy" @onclick="() => StartAsync(unit.BookingId)">Begin met schoonmaken</button>
-                                            }
-                                            else
-                                            {
-                                                <button type="button" class="btn btn-du w-100" disabled="@busy" @onclick="() => FinishAsync(unit.BookingId)">Klaar</button>
-                                            }
-                                        </div>
-                                    }
+                                    @* The beheerder only looks along; starting and finishing is for the cleaner (the API checks it too). *@
+                                    <AuthorizeView Roles="@Roles.Schoonmaker" Context="cleaner">
+                                        @if (CanAct && unit.Status != CleaningStatuses.Klaar)
+                                        {
+                                            <div class="mt-auto pt-2">
+                                                @if (unit.Status == CleaningStatuses.TeSchoonmaken)
+                                                {
+                                                    <button type="button" class="btn btn-du w-100" disabled="@busy" @onclick="() => StartAsync(unit.BookingId)">Begin met schoonmaken</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn btn-du w-100" disabled="@busy" @onclick="() => FinishAsync(unit.BookingId)">Klaar</button>
+                                                }
+                                            </div>
+                                        }
+                                    </AuthorizeView>
                                 </div>
                             </div>
                         }

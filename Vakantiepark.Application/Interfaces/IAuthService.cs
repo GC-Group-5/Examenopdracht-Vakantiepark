@@ -7,6 +7,7 @@ namespace Vakantiepark.Application.Interfaces
         Task<LoginResponse> LoginAsync(LoginRequest request);
         Task<LoginResponse> VerifyLoginCodeAsync(VerifyLoginCodeRequest request);
         Task<TokenResponse> GuestLoginAsync(GuestLoginRequest request);
+        Task ChangeTemporaryPasswordAsync(ChangeTemporaryPasswordRequest request);
         Task<bool> IsActiveUserAsync(Guid userId);
         Task<bool> IsActiveBookingAsync(Guid bookingId);
     }

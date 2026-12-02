@@ -2,6 +2,7 @@ using Vakantiepark.Domain.Interfaces.Repositories;
 using Vakantiepark.Domain.Interfaces.Helpers;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Application.Services;
+using Vakantiepark.Application.Validations.Users;
 using Vakantiepark.Shared.DTOs.Auth;
 using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Enums;
@@ -352,6 +353,87 @@ namespace Vakantiepark.UnitTests
             _userRepository.Setup(x => x.GetByIdAsync(_user.Id)).ReturnsAsync(_user);
 
             Assert.False(await _sut.IsActiveUserAsync(_user.Id));
+        }
+
+        // US-29: CorrectPassword plays the temporary password from the account email.
+        private ChangeTemporaryPasswordRequest ChangePassword(string temporaryPassword, string newPassword = "MijnEigenWachtwoord1")
+            => new ChangeTemporaryPasswordRequest() { Email = _user.Email, TemporaryPassword = temporaryPassword, NewPassword = newPassword, RepeatNewPassword = newPassword };
+
+        [Fact]
+        public async Task LoginAsync_TemporaryPassword_AsksForOwnPasswordWithoutToken()
+        {
+            _user.TemporaryPasswordExpiresAt = Now.AddHours(1);
+
+            LoginResponse response = await _sut.LoginAsync(Login(_user.Email, CorrectPassword));
+
+            Assert.True(response.MustChangePassword);
+            Assert.Null(response.Token);
+            _emailSender.Verify(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task LoginAsync_TemporaryPasswordAfter24Hours_ThrowsUnauthorizedAccessException()
+        {
+            _user.TemporaryPasswordExpiresAt = Now;
+
+            UnauthorizedAccessException exception = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _sut.LoginAsync(Login(_user.Email, CorrectPassword)));
+
+            Assert.Equal(AuthService.TemporaryPasswordExpired, exception.Message);
+        }
+
+        [Fact]
+        public async Task ChangeTemporaryPasswordAsync_ValidTemporaryPassword_SavesOwnPasswordAndEndsTemporaryPassword()
+        {
+            _user.TemporaryPasswordExpiresAt = Now.AddHours(1);
+
+            await _sut.ChangeTemporaryPasswordAsync(ChangePassword(CorrectPassword));
+
+            Assert.Equal(CodeHash, _user.PasswordHash);
+            Assert.Null(_user.TemporaryPasswordExpiresAt);
+            _passwordHasher.Verify(x => x.Hash("MijnEigenWachtwoord1"), Times.Once);
+            _userRepository.Verify(x => x.UpdateAsync(_user), Times.Once);
+        }
+
+        [Fact]
+        public async Task ChangeTemporaryPasswordAsync_TemporaryPasswordAfter24Hours_ThrowsAndSavesNothing()
+        {
+            _user.TemporaryPasswordExpiresAt = Now.AddMinutes(-1);
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _sut.ChangeTemporaryPasswordAsync(ChangePassword(CorrectPassword)));
+
+            Assert.Equal("hash", _user.PasswordHash);
+            _userRepository.Verify(x => x.UpdateAsync(It.IsAny<User>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ChangeTemporaryPasswordAsync_WrongTemporaryPassword_CountsFailedAttemptAndThrows()
+        {
+            _user.TemporaryPasswordExpiresAt = Now.AddHours(1);
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _sut.ChangeTemporaryPasswordAsync(ChangePassword("geraden")));
+
+            Assert.Equal(1, _user.FailedLoginAttempts);
+            Assert.Equal("hash", _user.PasswordHash);
+        }
+
+        [Fact]
+        public async Task ChangeTemporaryPasswordAsync_NewPasswordSameAsTemporary_ThrowsArgumentException()
+        {
+            _user.TemporaryPasswordExpiresAt = Now.AddHours(1);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ChangeTemporaryPasswordAsync(ChangePassword(CorrectPassword, CorrectPassword)));
+
+            Assert.Equal(UserValidation.SameAsTemporaryMessage, exception.Message);
+            Assert.NotNull(_user.TemporaryPasswordExpiresAt);
+        }
+
+        [Fact]
+        public async Task ChangeTemporaryPasswordAsync_UserAlreadyHasOwnPassword_ThrowsArgumentException()
+        {
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ChangeTemporaryPasswordAsync(ChangePassword(CorrectPassword)));
+
+            Assert.Equal(UserValidation.NoTemporaryPasswordMessage, exception.Message);
+            Assert.Equal("hash", _user.PasswordHash);
         }
     }
 }
