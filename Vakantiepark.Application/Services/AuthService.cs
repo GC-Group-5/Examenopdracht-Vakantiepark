@@ -28,7 +28,7 @@ namespace Vakantiepark.Application.Services
         private const string InvalidGuestLogin = "Boeking niet gevonden. Controleer je boekingsnummer en e-mailadres.";
         private const string LockedOut = "Je hebt te vaak een verkeerd wachtwoord ingevuld. Probeer het over 15 minuten opnieuw.";
         private const string InactiveAccount = "Je account is niet actief. Neem contact op met een beheerder.";
-        public const string TemporaryPasswordExpired = "Je tijdelijke wachtwoord is verlopen. Vraag een beheerder om je account opnieuw in te stellen.";
+        public const string TemporaryPasswordExpired = "Je tijdelijke wachtwoord is verlopen. Vraag een beheerder om je een nieuw tijdelijk wachtwoord te sturen.";
         private const string StayEnded = "Je verblijf is afgelopen, daarom kun je niet meer inloggen.";
         private const string InvalidLoginCode = "De code is onjuist. Controleer de code in je e-mail.";
         private const string LoginCodeExpired = "De code is verlopen. Log opnieuw in om een nieuwe code te krijgen.";

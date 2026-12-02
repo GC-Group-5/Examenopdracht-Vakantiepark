@@ -13,6 +13,8 @@ namespace Vakantiepark.Application.Validations.Users
         public const string OwnAccountMessage = "Je kunt je eigen account niet blokkeren.";
         public const string NoTemporaryPasswordMessage = "Je hebt al een eigen wachtwoord. Log in met dat wachtwoord.";
         public const string SameAsTemporaryMessage = "Kies een ander wachtwoord dan het tijdelijke.";
+        public const string OwnPasswordResetMessage = "Je kunt je eigen wachtwoord hier niet opnieuw instellen.";
+        public const string BlockedResetMessage = "Dit account is geblokkeerd. Deblokkeer het eerst, dan kun je een nieuw tijdelijk wachtwoord sturen.";
 
         // Only the names of UserRole count, so "Gast" or a number is refused.
         public static void Validate(this CreateUserRequest request, User? userWithSameEmail)
@@ -29,6 +31,16 @@ namespace Vakantiepark.Application.Validations.Users
         {
             if (user.Id == currentUserId)
                 throw new ArgumentException(OwnAccountMessage);
+        }
+
+        // Resetting your own password would end your own login; a blocked account cannot log in with it anyway.
+        public static void ValidateResetPassword(this User user, Guid currentUserId)
+        {
+            if (user.Id == currentUserId)
+                throw new ArgumentException(OwnPasswordResetMessage);
+
+            if (!user.IsActive)
+                throw new ArgumentException(BlockedResetMessage);
         }
 
         // The user is already checked like a login (password, blocked, expired) in AuthService.

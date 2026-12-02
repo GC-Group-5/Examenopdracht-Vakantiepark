@@ -37,6 +37,10 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> UnblockAsync(Guid id)
             => await RunAsync(() => UserService.UnblockAsync(id), "Het account is weer actief.");
 
+        [HttpPost("{id:guid}/ResetPassword")]
+        public async Task<IActionResult> ResetPasswordAsync(Guid id)
+            => await RunAsync(() => UserService.ResetPasswordAsync(id, CurrentUserId()), "De gebruiker krijgt een e-mail met een nieuw tijdelijk wachtwoord.");
+
         // The beheerder comes from the token, so blocking "yourself" is checked against who is really logged in.
         private Guid CurrentUserId()
             => User.GetUserId() ?? throw new UnauthorizedAccessException("Log opnieuw in.");

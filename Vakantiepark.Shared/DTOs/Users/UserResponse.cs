@@ -8,5 +8,8 @@ namespace Vakantiepark.Shared.DTOs.Users
         public string Email { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
         public bool IsActive { get; set; }
+
+        // Set (UTC) while the user has not chosen their own password yet, so the beheerder sees whether it has expired.
+        public DateTime? TemporaryPasswordExpiresAt { get; set; }
     }
 }

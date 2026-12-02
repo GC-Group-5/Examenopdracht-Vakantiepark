@@ -13,6 +13,7 @@ namespace Vakantiepark.Application.Extensions
             Email = user.Email,
             Role = user.Role.ToString(),
             IsActive = user.IsActive,
+            TemporaryPasswordExpiresAt = user.TemporaryPasswordExpiresAt,
         };
 
         // Called after validation, so Role is one of the UserRole names.

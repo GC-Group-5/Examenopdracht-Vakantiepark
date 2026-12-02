@@ -117,5 +117,70 @@ namespace Vakantiepark.UnitTests
             Assert.True(_medewerker.IsActive);
             _userRepository.Verify(x => x.UpdateAsync(_medewerker), Times.Once);
         }
+
+        [Fact]
+        public async Task UnblockAsync_UserWasLockedOut_ClearsTheLockout()
+        {
+            _medewerker.IsActive = false;
+            _medewerker.FailedLoginAttempts = 5;
+            _medewerker.LockoutEnd = new DateTime(2026, 12, 1, 9, 10, 0, DateTimeKind.Utc);
+
+            await _sut.UnblockAsync(_medewerker.Id);
+
+            Assert.Equal(0, _medewerker.FailedLoginAttempts);
+            Assert.Null(_medewerker.LockoutEnd);
+        }
+
+        [Fact]
+        public async Task ResetPasswordAsync_ExpiredTemporaryPassword_SetsNewTemporaryPasswordAndSendsEmail()
+        {
+            string? temporaryPassword = null;
+            _passwordHasher.Setup(x => x.Hash(It.IsAny<string>())).Callback((string password) => temporaryPassword = password).Returns(PasswordHash);
+            _medewerker.TemporaryPasswordExpiresAt = new DateTime(2026, 11, 30, 9, 0, 0, DateTimeKind.Utc);
+            _medewerker.FailedLoginAttempts = 3;
+
+            await _sut.ResetPasswordAsync(_medewerker.Id, _beheerder.Id);
+
+            Assert.Equal(PasswordHash, _medewerker.PasswordHash);
+            Assert.Equal(new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc), _medewerker.TemporaryPasswordExpiresAt);
+            Assert.Equal(0, _medewerker.FailedLoginAttempts);
+            Assert.Equal(UserService.TemporaryPasswordLength, temporaryPassword?.Length);
+            _userRepository.Verify(x => x.UpdateAsync(_medewerker), Times.Once);
+            _emailSender.Verify(x => x.SendAsync(_medewerker.Email, It.IsAny<string>(), It.Is<string>(html => html.Contains(temporaryPassword!)), It.Is<string>(text => text.Contains(temporaryPassword!))), Times.Once);
+        }
+
+        [Fact]
+        public async Task ResetPasswordAsync_OwnAccount_ThrowsArgumentExceptionAndChangesNothing()
+        {
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ResetPasswordAsync(_beheerder.Id, _beheerder.Id));
+
+            Assert.Equal(UserValidation.OwnPasswordResetMessage, exception.Message);
+            VerifyNothingSavedOrSent();
+        }
+
+        [Fact]
+        public async Task ResetPasswordAsync_BlockedUser_ThrowsArgumentExceptionAndChangesNothing()
+        {
+            _medewerker.IsActive = false;
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ResetPasswordAsync(_medewerker.Id, _beheerder.Id));
+
+            Assert.Equal(UserValidation.BlockedResetMessage, exception.Message);
+            VerifyNothingSavedOrSent();
+        }
+
+        [Fact]
+        public async Task ResetPasswordAsync_UnknownUser_ThrowsKeyNotFoundException()
+        {
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.ResetPasswordAsync(Guid.NewGuid(), _beheerder.Id));
+
+            VerifyNothingSavedOrSent();
+        }
+
+        private void VerifyNothingSavedOrSent()
+        {
+            _userRepository.Verify(x => x.UpdateAsync(It.IsAny<User>()), Times.Never);
+            _emailSender.Verify(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
     }
 }

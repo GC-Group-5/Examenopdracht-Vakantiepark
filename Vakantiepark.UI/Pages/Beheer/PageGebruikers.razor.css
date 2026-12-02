@@ -1,0 +1,37 @@
+/* US-29: the role choice as three cards, so the beheerder sees what each role may do. */
+.user-role-option {
+    display: flex;
+    gap: .75rem;
+    height: 100%;
+    padding: 1rem;
+    border: 1px solid var(--du-line);
+    border-radius: 1rem;
+    cursor: pointer;
+}
+
+.user-role-option.selected {
+    border-color: var(--du-green);
+    background: var(--du-cream);
+}
+
+.user-email {
+    max-width: 18rem;
+}
+
+/* Buttons in a table row are smaller than the page buttons. */
+.user-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .5rem;
+}
+
+.user-actions .btn {
+    padding: .4rem .9rem;
+    font-size: .875rem;
+}
+
+.user-blocked td {
+    color: var(--du-muted);
+}
