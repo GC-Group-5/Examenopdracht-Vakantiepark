@@ -19,13 +19,15 @@ namespace Vakantiepark.API.Controllers
         private readonly IBookingService BookingService;
         private readonly ICheckOutService CheckOutService;
         private readonly IPaymentService PaymentService;
+        private readonly ICheckInService CheckInService;
 
-        public ReservationsController(IReservationService reservationService, IBookingService bookingService, ICheckOutService checkOutService, IPaymentService paymentService)
+        public ReservationsController(IReservationService reservationService, IBookingService bookingService, ICheckOutService checkOutService, IPaymentService paymentService, ICheckInService checkInService)
         {
             ReservationService = reservationService;
             BookingService = bookingService;
             CheckOutService = checkOutService;
             PaymentService = paymentService;
+            CheckInService = checkInService;
         }
 
         [HttpGet]
@@ -75,6 +77,24 @@ namespace Vakantiepark.API.Controllers
                 await BookingService.CancelByStaffAsync(id, request, StaffUserId());
                 return await ReservationService.GetByIdAsync(id);
             });
+
+        // US-48: returns the reservation as it is now, with the new status and the log line.
+        [HttpPost("{id:guid}/CheckIn")]
+        public async Task<IActionResult> CheckInAsync(Guid id, StaffCheckInRequest request)
+            => await RunAsync(async () =>
+            {
+                await CheckInService.CheckInAsync(id, request, StaffUserId());
+                return await ReservationService.GetByIdAsync(id);
+            }, "De gast is ingecheckt.");
+
+        // US-48: names and birth dates of the fellow travellers, filled in at the desk.
+        [HttpPut("{id:guid}/Travellers")]
+        public async Task<IActionResult> UpdateTravellersAsync(Guid id, StaffTravellersRequest request)
+            => await RunAsync(async () =>
+            {
+                await CheckInService.UpdateTravellersAsync(id, request, StaffUserId());
+                return await ReservationService.GetByIdAsync(id);
+            }, "De reisgenoten zijn opgeslagen.");
 
         // US-49: returns the reservation as it is now, so the page shows the new status and the note at once.
         [HttpPost("{id:guid}/CheckOut")]

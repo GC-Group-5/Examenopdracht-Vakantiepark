@@ -21,6 +21,12 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
         // US-49: saves the tracked booking after check-out, together with its new log line.
         Task CheckOutAsync(Booking booking);
 
+        // US-48: saves the new status and log line of a check-in.
+        Task CheckInAsync(Booking booking);
+
+        // US-48: the last stay that left the unit on or before this arrival, to see whether the unit was cleaned since.
+        Task<Booking?> GetPreviousDepartureAsync(Guid unitId, DateOnly arrivalDate, Guid excludedBookingId);
+
         // US-47: saves a new payment together with the booking's new status and log line.
         Task AddPaymentAsync(Booking booking, Payment payment);
 
