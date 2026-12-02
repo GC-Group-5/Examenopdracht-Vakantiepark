@@ -12,9 +12,16 @@ namespace Vakantiepark.Application.Helpers
             => booking.DeletedAt is null
                 && DaysBeforeArrival(booking.ArrivalDate, today) > 0;
 
-        public static bool CanChange(Booking booking)
+        // US-57: the guest may change his booking himself as long as cancelling is still free,
+        // whether or not the deposit is paid; after that it goes through reception.
+        public static bool CanChange(Booking booking, ParkSettings settings, DateOnly today)
             => booking.DeletedAt is null
-                && booking.Status == BookingState.AwaitingDeposit;
+                && booking.Status is BookingState.AwaitingDeposit or BookingState.Confirmed
+                && today <= LastFreeCancellationDate(booking, settings);
+
+        // Cancelling is free more than FreeCancellationDays days before arrival.
+        public static DateOnly LastFreeCancellationDate(Booking booking, ParkSettings settings)
+            => booking.ArrivalDate.AddDays(-(FreeCancellationDays(booking, settings) + 1));
 
         public static decimal CalculateFee(Booking booking, ParkSettings settings, DateOnly today)
         {

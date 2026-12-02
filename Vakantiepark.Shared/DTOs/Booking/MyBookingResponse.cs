@@ -10,6 +10,9 @@ namespace Vakantiepark.Shared.DTOs.Booking
         // US-12: what the page may offer, and the costs once the booking is cancelled.
         public bool CanCancel { get; set; }
         public bool CanChange { get; set; }
+
+        // US-57: the last day the guest may change the booking himself (the last day of free cancellation).
+        public DateOnly LastChangeDate { get; set; }
         public decimal? CancellationFee { get; set; }
 
         // US-46: where an unpaid deposit goes; empty on the staff detail page, which does not need it.

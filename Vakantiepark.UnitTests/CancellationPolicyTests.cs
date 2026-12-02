@@ -56,7 +56,7 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal(0m, CancellationPolicy.CalculateFee(booking, changedSettings, Today));
             booking.Status = BookingState.AwaitingDeposit;
-            Assert.True(CancellationPolicy.CanChange(booking));
+            Assert.True(CancellationPolicy.CanChange(booking, changedSettings, Today));
         }
 
         [Theory]
@@ -68,25 +68,39 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(expected, CancellationPolicy.CanCancel(CreateBooking(daysBefore), Today));
         }
 
+        // US-57: changing follows free cancellation (more than 30 days before arrival), paid deposit or not.
         [Theory]
-        [InlineData(31)]
-        [InlineData(29)]
-        [InlineData(1)]
-        public void CanChange_WhileAwaitingDepositRegardlessOfArrivalDate(int daysBefore)
+        [InlineData(60, BookingState.AwaitingDeposit, true)]
+        [InlineData(31, BookingState.AwaitingDeposit, true)]
+        [InlineData(31, BookingState.Confirmed, true)]
+        [InlineData(30, BookingState.AwaitingDeposit, false)]
+        [InlineData(30, BookingState.Confirmed, false)]
+        [InlineData(1, BookingState.AwaitingDeposit, false)]
+        public void CanChange_DaysBeforeArrival_OnlyWhileCancellingIsFree(int daysBefore, BookingState status, bool expected)
         {
             Booking booking = CreateBooking(daysBefore);
-            booking.Status = BookingState.AwaitingDeposit;
+            booking.Status = status;
 
-            Assert.True(CancellationPolicy.CanChange(booking));
+            Assert.Equal(expected, CancellationPolicy.CanChange(booking, _settings, Today));
+        }
+
+        [Theory]
+        [InlineData(BookingState.CheckedIn)]
+        [InlineData(BookingState.CheckedOut)]
+        public void CanChange_CheckedInOrOut_IsRefused(BookingState status)
+        {
+            Booking booking = CreateBooking(60);
+            booking.Status = status;
+
+            Assert.False(CancellationPolicy.CanChange(booking, _settings, Today));
         }
 
         [Fact]
-        public void CanChange_AfterDepositIsPaid_IsRefused()
+        public void LastFreeCancellationDate_IsTheDayBeforeTheFreeTermEnds()
         {
             Booking booking = CreateBooking(60);
-            booking.Status = BookingState.Confirmed;
 
-            Assert.False(CancellationPolicy.CanChange(booking));
+            Assert.Equal(booking.ArrivalDate.AddDays(-31), CancellationPolicy.LastFreeCancellationDate(booking, _settings));
         }
 
         [Fact]
@@ -97,7 +111,7 @@ namespace Vakantiepark.UnitTests
 
             Assert.False(CancellationPolicy.CanCancel(booking, Today));
             booking.Status = BookingState.AwaitingDeposit;
-            Assert.False(CancellationPolicy.CanChange(booking));
+            Assert.False(CancellationPolicy.CanChange(booking, _settings, Today));
         }
 
         // Total 600: stay 480 + cleaning 110 + tourist tax 10; deposit 120 (20%).
