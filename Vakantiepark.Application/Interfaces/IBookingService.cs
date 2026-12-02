@@ -10,8 +10,8 @@ namespace Vakantiepark.Application.Interfaces
         // children under 12 from the birth dates filled in so far; CreateAsync counts them again itself.
         Task<BookingQuoteResponse> GetQuoteAsync(string accommodationTypeSlug, DateOnly arrivalDate, DateOnly departureDate, AccommodationUnitFilter filter, int numberOfChildrenUnder12, string? preferredZone);
 
-        Task<BookingResponse> CreateAsync(CreateBookingRequest request);
-        Task ConfirmDepositAsync(string bookingNumber);
+        // US-33: staffUserId is set when a staff member enters the booking for a guest on the phone.
+        Task<BookingResponse> CreateAsync(CreateBookingRequest request, Guid? staffUserId = null);
         Task<MyBookingResponse> GetMineByTokenAsync(string token);
         Task<MyBookingResponse> GetMineAsync(Guid bookingId);
 

@@ -27,11 +27,20 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
             builder.Property(x => x.TotalPrice).HasPrecision(18, 2);
             builder.Property(x => x.Deposit).HasPrecision(18, 2);
             builder.Property(x => x.SecurityDeposit).HasPrecision(18, 2);
+            builder.Property(x => x.SecurityDepositReturned).HasPrecision(18, 2);
             builder.Property(x => x.CancellationFee).HasPrecision(18, 2);
+            builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            builder.HasIndex(x => x.Status);
 
             builder.HasOne(x => x.AccommodationUnit)
                 .WithMany()
                 .HasForeignKey(x => x.AccommodationUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A staff account is never deleted while bookings it entered refer to it.
+            builder.HasOne(x => x.CreatedBy)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasMany(x => x.Guests)

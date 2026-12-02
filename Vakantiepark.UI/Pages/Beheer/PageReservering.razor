@@ -31,7 +31,20 @@
                             <span class="badge rounded-pill @BookingStatusBadge.CssClass(reservation.Status) fs-6">@reservation.Status</span>
                         </div>
 
-                        <BookingDetails Booking="reservation" BookedAt="reservation.CreatedAt" UnitCode="@reservation.UnitCode" ForStaff="true" />
+                        <BookingDetails Booking="reservation" BookedAt="reservation.CreatedAt" BookedByStaffName="@reservation.BookedByStaffName" UnitCode="@reservation.UnitCode" ForStaff="true" />
+
+                        @if (reservation.CleaningStatus is not null)
+                        {
+                            @* US-32: after departure reception sees whether the unit is cleaned. *@
+                            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                                <strong>Schoonmaak:</strong>
+                                <span class="badge rounded-pill @CleaningStatusBadge.CssClass(reservation.CleaningStatus)">@reservation.CleaningStatus</span>
+                                @if (reservation.CleanedBy is not null)
+                                {
+                                    <span class="small text-muted-du">@CleanedByText(reservation)</span>
+                                }
+                            </div>
+                        }
                     </div>
                 </div>
 
@@ -57,8 +70,95 @@
             @if (mode == Mode.View && !IsCancelled)
             {
                 <div class="d-flex flex-wrap gap-2 mt-4">
-                    <button type="button" class="btn btn-du" @onclick="StartChangeAsync" disabled="@isBusy">Wijzigen</button>
-                    <button type="button" class="btn btn-du-light text-danger" @onclick="StartCancelAsync" disabled="@isBusy">Annuleren</button>
+                    @if (CanChangeOrCancel)
+                    {
+                        <button type="button" class="btn btn-du" @onclick="StartChangeAsync" disabled="@isBusy">Wijzigen</button>
+                        <button type="button" class="btn btn-du-light text-danger" @onclick="StartCancelAsync" disabled="@isBusy">Annuleren</button>
+                    }
+                    @if (reservation.Status == BookingStatuses.Ingecheckt)
+                    {
+                        <button type="button" class="btn btn-du" @onclick="StartCheckOut" disabled="@isBusy">Uitchecken</button>
+                    }
+                    <button type="button" class="btn btn-du-light" @onclick="StartPayment" disabled="@isBusy">Betaling vastleggen</button>
+                </div>
+            }
+
+            @if (mode == Mode.Payment)
+            {
+                @* US-47: type and amount start at what is still open; the API checks it again. *@
+                <EditForm Model="paymentRequest" OnValidSubmit="ConfirmPaymentAsync" class="detail-meta-card mt-4">
+                    <DataAnnotationsValidator />
+                    <h2 class="h4 mb-1">Betaling vastleggen</h2>
+                    <p class="text-muted-du small">Openstaand: @reservation.AmountOutstanding.ToString("C") · Borg nog te ontvangen: @SecurityDepositOpen.ToString("C")</p>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold" for="payment-kind">Wat is er betaald</label>
+                            <InputSelect id="payment-kind" class="form-select" @bind-Value="paymentRequest.Kind" @bind-Value:after="SuggestAmount">
+                                @if (IsAwaitingDeposit)
+                                {
+                                    <option value="@PaymentKinds.Aanbetaling">@PaymentKinds.Aanbetaling</option>
+                                }
+                                <option value="@PaymentKinds.Restbedrag">@PaymentKinds.Restbedrag</option>
+                                <option value="@PaymentKinds.Borg">@PaymentKinds.Borg</option>
+                            </InputSelect>
+                            <ValidationMessage For="() => paymentRequest.Kind" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold" for="payment-amount">Bedrag</label>
+                            <InputNumber id="payment-amount" class="form-control" step="0.01" min="0.01" @bind-Value="paymentRequest.Amount" />
+                            <ValidationMessage For="() => paymentRequest.Amount" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold" for="payment-date">Betaald op</label>
+                            <InputDutchDate id="payment-date" class="form-control" MaxYear="@Today.Year" MaxDate="@Today" @bind-Value="paymentRequest.PaidOn" />
+                            <ValidationMessage For="() => paymentRequest.PaidOn" />
+                        </div>
+                    </div>
+
+                    <label class="form-label fw-semibold mt-3" for="payment-note">Opmerking (optioneel)</label>
+                    <InputTextArea id="payment-note" class="form-control" rows="2" placeholder="Bijvoorbeeld: contant aan de balie" @bind-Value="paymentRequest.Note" />
+                    <ValidationMessage For="() => paymentRequest.Note" />
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="btn btn-du" disabled="@isBusy">@(isBusy ? "Bezig met opslaan…" : "Betaling opslaan")</button>
+                        <button type="button" class="btn btn-du-light" @onclick="CloseAction" disabled="@isBusy">Terug</button>
+                    </div>
+                </EditForm>
+            }
+
+            @if (mode == Mode.CheckOut)
+            {
+                @* US-49: the full deposit is the default; a lower amount needs a note about the damage. *@
+                <EditForm Model="checkOutRequest" OnValidSubmit="ConfirmCheckOutAsync" class="detail-meta-card mt-4">
+                    <DataAnnotationsValidator />
+                    <h2 class="h4 mb-1">Gast uitchecken</h2>
+                    <p class="text-muted-du small">Borg van deze boeking: @reservation.SecurityDeposit.ToString("C")</p>
+
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="checkout-keys" class="form-check-input" @bind-Value="checkOutRequest.KeysReturned" />
+                        <label class="form-check-label" for="checkout-keys">Sleutels zijn ingeleverd</label>
+                    </div>
+
+                    <label class="form-label fw-semibold" for="checkout-deposit">Borg terug naar de gast</label>
+                    <InputNumber id="checkout-deposit" class="form-control" step="0.01" min="0" max="@reservation.SecurityDeposit" @bind-Value="checkOutRequest.SecurityDepositReturned" />
+                    <div class="form-text">Bij schade vul je een lager bedrag in; dan is een notitie verplicht.</div>
+
+                    <label class="form-label fw-semibold mt-3" for="checkout-note">Notitie</label>
+                    <InputTextArea id="checkout-note" class="form-control" rows="3" @bind-Value="checkOutRequest.Note" />
+                    <ValidationMessage For="() => checkOutRequest.Note" />
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="btn btn-du" disabled="@isBusy">@(isBusy ? "Bezig met uitchecken…" : "Uitchecken bevestigen")</button>
+                        <button type="button" class="btn btn-du-light" @onclick="CloseAction" disabled="@isBusy">Terug</button>
+                    </div>
+                </EditForm>
+            }
+
+            @if (reservation.Status == BookingStatuses.Uitgecheckt && reservation.SecurityDepositReturned is decimal returned)
+            {
+                <div class="detail-meta-card mt-4">
+                    <strong>Uitgecheckt:</strong> sleutels ingeleverd, borg terug @returned.ToString("C") van @reservation.SecurityDeposit.ToString("C")
                 </div>
             }
 
@@ -187,6 +287,31 @@
             }
 
             <div class="detail-meta-card mt-4">
+                <h2 class="h4 mb-3">Betalingen</h2>
+                <PaymentSummary Booking="reservation" />
+                @if (reservation.Payments.Count == 0)
+                {
+                    <p class="text-muted-du mt-3 mb-0">Nog geen betalingen ontvangen.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled mt-3 mb-0">
+                        @foreach (PaymentResponse payment in reservation.Payments)
+                        {
+                            <li class="mb-2">
+                                <span class="fw-semibold">@payment.PaidOn.ToString(DateFormats.Date) · @payment.Kind · @payment.Amount.ToString("C")</span><br />
+                                <span class="text-muted-du">Vastgelegd door @payment.RecordedBy op @payment.RecordedAt.ToLocalTime().ToString(DateFormats.DateAndTime)</span>
+                                @if (payment.Note is not null)
+                                {
+                                    <br /><span class="text-muted-du">Opmerking: @payment.Note</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <div class="detail-meta-card mt-4">
                 <h2 class="h4 mb-3">Wijzigingen</h2>
                 @if (reservation.Changes.Count == 0)
                 {
@@ -202,7 +327,7 @@
                                 @change.Description
                                 @if (change.Reason is not null)
                                 {
-                                    <br /><span class="text-muted-du">Reden: @change.Reason</span>
+                                    <br /><span class="text-muted-du">Toelichting: @change.Reason</span>
                                 }
                             </li>
                         }
@@ -217,13 +342,15 @@
     [Parameter]
     public Guid Id { get; set; }
 
-    private enum Mode { View, Change, Cancel }
+    private enum Mode { View, Change, Cancel, CheckOut, Payment }
 
     private ReservationDetailResponse? reservation;
     private string? errorMessage;
     private Mode mode = Mode.View;
     private StaffChangeBookingRequest changeRequest = new StaffChangeBookingRequest();
     private StaffCancelBookingRequest cancelRequest = new StaffCancelBookingRequest();
+    private StaffCheckOutRequest checkOutRequest = new StaffCheckOutRequest();
+    private RecordPaymentRequest paymentRequest = new RecordPaymentRequest();
     private CancellationQuoteResponse? cancelQuote;
     private ChangeOptionsResponse? changeOptions;
     private (DateOnly ArrivalDate, DateOnly DepartureDate, int NumberOfGuests)? optionsCheckedFor;
@@ -234,6 +361,18 @@
     private string? successMessage;
 
     private bool IsCancelled => reservation?.Status == BookingStatuses.Geannuleerd;
+
+    private bool IsAwaitingDeposit => reservation?.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat;
+
+    private decimal SecurityDepositOpen => reservation is null ? 0m : reservation.SecurityDeposit - reservation.SecurityDepositPaid;
+
+    // The API refuses these as well; once the guest is checked in or out, reception handles it at the desk.
+    private bool CanChangeOrCancel => reservation?.Status is not (BookingStatuses.Ingecheckt or BookingStatuses.Uitgecheckt);
+
+    private static string CleanedByText(ReservationDetailResponse reservation)
+        => reservation.CleanedAt is DateTime cleanedAt
+            ? $"door {reservation.CleanedBy} op {cleanedAt.ToLocalTime().ToString(DateFormats.DateAndTime)}"
+            : $"{reservation.CleanedBy} is hiermee bezig";
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
@@ -352,7 +491,52 @@
     private async Task ConfirmCancelAsync()
         => await SaveAsync(() => ReservationService.CancelAsync(Id, cancelRequest), "De reservering is geannuleerd. De gast krijgt een e-mail.");
 
-    // Both actions return the reservation as it is now, so the details and the log update at once.
+    private void StartCheckOut()
+    {
+        if (reservation is null)
+            return;
+
+        ClearMessages();
+        checkOutRequest = new StaffCheckOutRequest() { SecurityDepositReturned = reservation.SecurityDeposit };
+        mode = Mode.CheckOut;
+    }
+
+    private async Task ConfirmCheckOutAsync()
+        => await SaveAsync(() => ReservationService.CheckOutAsync(Id, checkOutRequest), "De gast is uitgecheckt.");
+
+    // Starts with what is most likely paid: the deposit while it is due, then the remainder, then the security deposit.
+    private void StartPayment()
+    {
+        if (reservation is null)
+            return;
+
+        ClearMessages();
+        string kind = IsAwaitingDeposit
+            ? PaymentKinds.Aanbetaling
+            : reservation.AmountOutstanding > 0m ? PaymentKinds.Restbedrag : PaymentKinds.Borg;
+        paymentRequest = new RecordPaymentRequest() { Kind = kind, PaidOn = Today };
+        SuggestAmount();
+        mode = Mode.Payment;
+    }
+
+    private void SuggestAmount()
+    {
+        if (reservation is null)
+            return;
+
+        decimal suggested = paymentRequest.Kind switch
+        {
+            PaymentKinds.Aanbetaling => Math.Min(reservation.AmountOutstanding, Math.Max(0m, reservation.Deposit - reservation.AmountPaid)),
+            PaymentKinds.Borg => SecurityDepositOpen,
+            _ => reservation.AmountOutstanding,
+        };
+        paymentRequest.Amount = suggested > 0m ? suggested : null;
+    }
+
+    private async Task ConfirmPaymentAsync()
+        => await SaveAsync(() => ReservationService.RecordPaymentAsync(Id, paymentRequest), "De betaling is vastgelegd.");
+
+    // All actions return the reservation as it is now, so the details and the log update at once.
     private async Task SaveAsync(Func<Task<ApiResponse<ReservationDetailResponse>>> save, string doneMessage)
     {
         isBusy = true;

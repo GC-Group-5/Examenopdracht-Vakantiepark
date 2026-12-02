@@ -65,9 +65,25 @@ namespace Vakantiepark.Infrastructure.Repositories
 
         // A cancelled booking keeps its row (status "Geannuleerd"); deleted_at frees the unit,
         // because the overlap constraint only counts bookings where deleted_at is null.
+        public async Task CheckOutAsync(Booking booking)
+        {
+            booking.UpdatedAt = DateTime.UtcNow;
+            await Context.SaveChangesAsync();
+        }
+
+        public async Task AddPaymentAsync(Booking booking, Payment payment)
+        {
+            DateTime now = DateTime.UtcNow;
+            payment.CreatedAt = now;
+            booking.Payments.Add(payment);
+            booking.UpdatedAt = now;
+            await Context.SaveChangesAsync();
+        }
+
         public async Task CancelAsync(Booking booking, decimal cancellationFee)
         {
             booking.CancellationFee = cancellationFee;
+            booking.Status = BookingState.Cancelled;
             booking.DeletedAt = DateTime.UtcNow;
             booking.UpdatedAt = DateTime.UtcNow;
             await Context.SaveChangesAsync();
@@ -141,14 +157,15 @@ namespace Vakantiepark.Infrastructure.Repositories
                 query = query.Where(x => x.AccommodationUnit.Type.Slug == slug);
             }
 
-            query = filter.State switch
-            {
-                BookingState.Cancelled => query.Where(x => x.DeletedAt != null),
-                BookingState.Completed => query.Where(x => x.DeletedAt == null && x.DepartureDate < today),
-                BookingState.Confirmed => query.Where(x => x.DeletedAt == null && x.DepartureDate >= today && x.Status == BookingState.Confirmed),
-                BookingState.AwaitingDeposit => query.Where(x => x.DeletedAt == null && x.DepartureDate >= today && x.Status == BookingState.AwaitingDeposit),
-                _ => query,
-            };
+            // Cancelled bookings also have DeletedAt; the stored status says the same since US-46.
+            if (filter.State is BookingState state)
+                query = query.Where(x => x.Status == state);
+
+            // Paying on the due date itself is still on time.
+            if (filter.DepositLate == true)
+                query = query.Where(x => x.Status == BookingState.AwaitingDeposit && x.DepositDueDate < today);
+            else if (filter.DepositLate == false)
+                query = query.Where(x => x.Status == BookingState.AwaitingDeposit && x.DepositDueDate >= today);
 
             return await query
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Type)
@@ -183,13 +200,18 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Where(x => unitIds.Contains(x.AccommodationUnitId))
                 .Where(x => x.ArrivalDate < departureDate && x.DepartureDate > arrivalDate);
 
+        // Split into one query per collection: guests, changes and payments joined in one query would
+        // repeat every row once per combination.
         private IQueryable<Booking> WithDetails()
             => Set
+                .AsSplitQuery()
                 .Include(x => x.Guests)
                 .Include(x => x.SwimReservations.Where(reservation => reservation.DeletedAt == null))
                     .ThenInclude(reservation => reservation.SwimSlot)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Type)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Zone)
-                .Include(x => x.Changes).ThenInclude(x => x.User);
+                .Include(x => x.Changes).ThenInclude(x => x.User)
+                .Include(x => x.Payments).ThenInclude(x => x.User)
+                .Include(x => x.CreatedBy);
     }
 }

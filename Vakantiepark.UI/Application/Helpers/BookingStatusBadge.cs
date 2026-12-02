@@ -8,9 +8,9 @@ namespace Vakantiepark.UI.Application.Helpers
         public static string CssClass(string? status)
             => status switch
             {
+                BookingStatuses.Geannuleerd or BookingStatuses.AanbetalingTeLaat => "text-bg-danger",
                 BookingStatuses.InAfwachtingVanAanbetaling => "text-bg-warning",
-                BookingStatuses.Geannuleerd => "text-bg-danger",
-                BookingStatuses.Afgerond => "text-bg-secondary",
+                BookingStatuses.Uitgecheckt => "text-bg-secondary",
                 _ => "text-bg-success",
             };
     }

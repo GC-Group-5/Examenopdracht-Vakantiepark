@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Shared.Constants;
+using Vakantiepark.Shared.DTOs.Booking;
 using Vakantiepark.Shared.DTOs.Reservations;
 
 namespace Vakantiepark.API.Controllers
@@ -16,11 +17,15 @@ namespace Vakantiepark.API.Controllers
     {
         private readonly IReservationService ReservationService;
         private readonly IBookingService BookingService;
+        private readonly ICheckOutService CheckOutService;
+        private readonly IPaymentService PaymentService;
 
-        public ReservationsController(IReservationService reservationService, IBookingService bookingService)
+        public ReservationsController(IReservationService reservationService, IBookingService bookingService, ICheckOutService checkOutService, IPaymentService paymentService)
         {
             ReservationService = reservationService;
             BookingService = bookingService;
+            CheckOutService = checkOutService;
+            PaymentService = paymentService;
         }
 
         [HttpGet]
@@ -36,10 +41,6 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetByIdAsync(Guid id)
             => await RunAsync(() => ReservationService.GetByIdAsync(id));
 
-        [HttpPost("{bookingNumber}/ConfirmDeposit")]
-        public async Task<IActionResult> ConfirmDepositAsync(string bookingNumber)
-            => await RunAsync(() => BookingService.ConfirmDepositAsync(bookingNumber), "De aanbetaling is verwerkt en de boeking is bevestigd.");
-            
         // US-51: the free units for the new dates (or other types when the own type is full), before saving.
         [HttpGet("{id:guid}/ChangeOptions")]
         public async Task<IActionResult> GetChangeOptionsAsync(
@@ -48,6 +49,11 @@ namespace Vakantiepark.API.Controllers
             [FromQuery, BindRequired] DateOnly departureDate,
             [FromQuery, BindRequired] int numberOfGuests)
             => await RunAsync(() => BookingService.GetChangeOptionsAsync(id, arrivalDate, departureDate, numberOfGuests));
+
+        // US-33: a staff member books for a guest on the phone, with the same rules, price and email as online.
+        [HttpPost("Phone")]
+        public async Task<IActionResult> CreatePhoneBookingAsync(CreateBookingRequest request)
+            => await RunAsync(() => BookingService.CreateAsync(request, StaffUserId()));
 
         // US-14: the same rules as for a guest, without the term; returns the updated reservation.
         [HttpPut("{id:guid}")]
@@ -69,6 +75,24 @@ namespace Vakantiepark.API.Controllers
                 await BookingService.CancelByStaffAsync(id, request, StaffUserId());
                 return await ReservationService.GetByIdAsync(id);
             });
+
+        // US-49: returns the reservation as it is now, so the page shows the new status and the note at once.
+        [HttpPost("{id:guid}/CheckOut")]
+        public async Task<IActionResult> CheckOutAsync(Guid id, StaffCheckOutRequest request)
+            => await RunAsync(async () =>
+            {
+                await CheckOutService.CheckOutAsync(id, request, StaffUserId());
+                return await ReservationService.GetByIdAsync(id);
+            });
+
+        // US-47: returns the reservation as it is now, with the new totals and status.
+        [HttpPost("{id:guid}/Payments")]
+        public async Task<IActionResult> RecordPaymentAsync(Guid id, RecordPaymentRequest request)
+            => await RunAsync(async () =>
+            {
+                await PaymentService.RecordAsync(id, request, StaffUserId());
+                return await ReservationService.GetByIdAsync(id);
+            }, "De betaling is vastgelegd.");
 
         // The staff token always carries the user id (TokenService); the log needs who did it.
         private Guid StaffUserId()
