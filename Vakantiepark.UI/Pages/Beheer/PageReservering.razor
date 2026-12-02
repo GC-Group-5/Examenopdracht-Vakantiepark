@@ -23,6 +23,46 @@
 <section class="section-pad">
     <div class="container">
         <LoadState TValue="ReservationDetailResponse" Value="reservation" ErrorMessage="@errorMessage" LoadingText="Reservering wordt geladen…" Context="reservation">
+            @if (IsBeforeCheckIn)
+            {
+                @* US-48: what reception still has to sort out, so nothing is forgotten at the desk. *@
+                <div class="detail-meta-card mb-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h2 class="h4 mb-0">Inchecken</h2>
+                        @if (!reservation.CanCheckIn)
+                        {
+                            <span class="small text-muted-du">Inchecken kan vanaf @reservation.ArrivalDate.ToString(DateFormats.Date)</span>
+                        }
+                    </div>
+
+                    @if (reservation.CheckInOpenPoints.Count == 0)
+                    {
+                        <p class="mb-0">Alles is klaar: de gast kan inchecken.</p>
+                    }
+                    else
+                    {
+                        <p class="fw-semibold mb-1">Nog te doen</p>
+                        <ul class="mb-0">
+                            @foreach (string point in reservation.CheckInOpenPoints)
+                            {
+                                <li>@point</li>
+                            }
+                        </ul>
+                    }
+
+                    @if (mode == Mode.View)
+                    {
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            @if (reservation.CanCheckIn)
+                            {
+                                <button type="button" class="btn btn-du" @onclick="StartCheckIn" disabled="@isBusy">Inchecken</button>
+                            }
+                            <button type="button" class="btn btn-du-light" @onclick="StartTravellers" disabled="@isBusy">Reisgenoten aanvullen</button>
+                        </div>
+                    }
+                </div>
+            }
+
             <div class="row g-4">
                 <div class="col-12 col-lg-7">
                     <div class="detail-meta-card h-100">
@@ -80,6 +120,10 @@
                         <button type="button" class="btn btn-du" @onclick="StartCheckOut" disabled="@isBusy">Uitchecken</button>
                     }
                     <button type="button" class="btn btn-du-light" @onclick="StartPayment" disabled="@isBusy">Betaling vastleggen</button>
+                    @if (reservation.Status == BookingStatuses.Ingecheckt && !reservation.TravellerDetailsComplete)
+                    {
+                        <button type="button" class="btn btn-du-light" @onclick="StartTravellers" disabled="@isBusy">Reisgenoten aanvullen</button>
+                    }
                 </div>
             }
 
@@ -116,12 +160,95 @@
                         </div>
                     </div>
 
+                    @if (RemainderWaitsForTravellers)
+                    {
+                        @* US-47/48: the price is only final once every age is known, so the remainder waits for the details. *@
+                        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0" role="status">
+                            <span>Vul eerst de namen en geboortedata van alle reisgenoten in. Daarna is de prijs definitief en kan het restbedrag worden betaald.</span>
+                            <button type="button" class="btn btn-du-light btn-sm" @onclick="StartTravellers">Reisgenoten aanvullen</button>
+                        </div>
+                    }
+
                     <label class="form-label fw-semibold mt-3" for="payment-note">Opmerking (optioneel)</label>
                     <InputTextArea id="payment-note" class="form-control" rows="2" placeholder="Bijvoorbeeld: contant aan de balie" @bind-Value="paymentRequest.Note" />
                     <ValidationMessage For="() => paymentRequest.Note" />
 
                     <div class="d-flex flex-wrap gap-2 mt-4">
-                        <button type="submit" class="btn btn-du" disabled="@isBusy">@(isBusy ? "Bezig met opslaan…" : "Betaling opslaan")</button>
+                        <button type="submit" class="btn btn-du" disabled="@(isBusy || RemainderWaitsForTravellers)">@(isBusy ? "Bezig met opslaan…" : "Betaling opslaan")</button>
+                        <button type="button" class="btn btn-du-light" @onclick="CloseAction" disabled="@isBusy">Terug</button>
+                    </div>
+                </EditForm>
+            }
+
+            @if (mode == Mode.CheckIn)
+            {
+                @* US-48: with something still open, the staff member confirms first; it is written in the log. *@
+                <EditForm Model="checkInRequest" OnValidSubmit="ConfirmCheckInAsync" class="detail-meta-card mt-4">
+                    <DataAnnotationsValidator />
+                    <h2 class="h4 mb-1">Gast inchecken</h2>
+
+                    @if (reservation.CheckInOpenPoints.Count == 0)
+                    {
+                        <p class="text-muted-du small">Alles is klaar. Na het inchecken staat de boeking op Ingecheckt.</p>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning" role="status">
+                            <div class="fw-semibold mb-1">Er staat nog iets open</div>
+                            <ul class="mb-0">
+                                @foreach (string point in reservation.CheckInOpenPoints)
+                                {
+                                    <li>@point</li>
+                                }
+                            </ul>
+                        </div>
+                        <div class="form-check mb-3">
+                            <InputCheckbox id="checkin-confirm" class="form-check-input" @bind-Value="checkInRequest.ConfirmOpenPoints" />
+                            <label class="form-check-label" for="checkin-confirm">Ik heb dit met de gast besproken en check de gast toch in</label>
+                        </div>
+                    }
+
+                    <label class="form-label fw-semibold" for="checkin-note">Notitie (optioneel)</label>
+                    <InputTextArea id="checkin-note" class="form-control" rows="2" placeholder="Bijvoorbeeld: restbedrag wordt morgen gepind" @bind-Value="checkInRequest.Note" />
+                    <ValidationMessage For="() => checkInRequest.Note" />
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="btn btn-du" disabled="@(isBusy || (reservation.CheckInOpenPoints.Count > 0 && !checkInRequest.ConfirmOpenPoints))">@(isBusy ? "Bezig met inchecken…" : "Inchecken bevestigen")</button>
+                        <button type="button" class="btn btn-du-light" @onclick="CloseAction" disabled="@isBusy">Terug</button>
+                    </div>
+                </EditForm>
+            }
+
+            @if (mode == Mode.Travellers)
+            {
+                @* US-48: only names and birth dates; a child under 12 lowers the tourist tax, the rest of the price stays. *@
+                <EditForm Model="travellersRequest" OnValidSubmit="SaveTravellersAsync" class="detail-meta-card mt-4">
+                    <DataAnnotationsValidator />
+                    <h2 class="h4 mb-1">Reisgenoten aanvullen</h2>
+                    <p class="text-muted-du small">Hoofdboeker: @reservation.Name. Een kind jonger dan @BookingRules.TouristTaxMinimumAge jaar betaalt geen toeristenbelasting; de prijs past zich daarop aan.</p>
+
+                    @if (travellersRequest.CoTravellers.Count == 0)
+                    {
+                        <p class="mb-0">Deze boeking is voor 1 persoon; er zijn geen reisgenoten.</p>
+                    }
+                    @for (int i = 0; i < travellersRequest.CoTravellers.Count; i++)
+                    {
+                        int index = i;
+                        <div class="row g-3 mb-2">
+                            <div class="col-md-7">
+                                <label class="form-label fw-semibold" for="@($"traveller-name-{index}")">Reisgenoot @(index + 1)</label>
+                                <InputText id="@($"traveller-name-{index}")" class="form-control" placeholder="Naam" @bind-Value="travellersRequest.CoTravellers[index].Name" />
+                                <ValidationMessage For="() => travellersRequest.CoTravellers[index].Name" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label fw-semibold" for="@($"traveller-birthdate-{index}")">Geboortedatum</label>
+                                <InputDutchDate id="@($"traveller-birthdate-{index}")" class="form-control" MaxYear="@Today.Year" @bind-Value="travellersRequest.CoTravellers[index].BirthDate" />
+                            </div>
+                        </div>
+                    }
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="btn btn-du" disabled="@isBusy">@(isBusy ? "Bezig met opslaan…" : "Reisgenoten opslaan")</button>
                         <button type="button" class="btn btn-du-light" @onclick="CloseAction" disabled="@isBusy">Terug</button>
                     </div>
                 </EditForm>
@@ -342,7 +469,7 @@
     [Parameter]
     public Guid Id { get; set; }
 
-    private enum Mode { View, Change, Cancel, CheckOut, Payment }
+    private enum Mode { View, Change, Cancel, CheckOut, Payment, CheckIn, Travellers }
 
     private ReservationDetailResponse? reservation;
     private string? errorMessage;
@@ -351,6 +478,8 @@
     private StaffCancelBookingRequest cancelRequest = new StaffCancelBookingRequest();
     private StaffCheckOutRequest checkOutRequest = new StaffCheckOutRequest();
     private RecordPaymentRequest paymentRequest = new RecordPaymentRequest();
+    private StaffCheckInRequest checkInRequest = new StaffCheckInRequest();
+    private StaffTravellersRequest travellersRequest = new StaffTravellersRequest();
     private CancellationQuoteResponse? cancelQuote;
     private ChangeOptionsResponse? changeOptions;
     private (DateOnly ArrivalDate, DateOnly DepartureDate, int NumberOfGuests)? optionsCheckedFor;
@@ -361,6 +490,10 @@
     private string? successMessage;
 
     private bool IsCancelled => reservation?.Status == BookingStatuses.Geannuleerd;
+
+    private bool IsBeforeCheckIn => reservation?.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat or BookingStatuses.Bevestigd;
+
+    private bool RemainderWaitsForTravellers => paymentRequest.Kind == PaymentKinds.Restbedrag && reservation?.TravellerDetailsComplete == false;
 
     private bool IsAwaitingDeposit => reservation?.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat;
 
@@ -503,6 +636,38 @@
 
     private async Task ConfirmCheckOutAsync()
         => await SaveAsync(() => ReservationService.CheckOutAsync(Id, checkOutRequest), "De gast is uitgecheckt.");
+
+    private void StartCheckIn()
+    {
+        ClearMessages();
+        checkInRequest = new StaffCheckInRequest();
+        mode = Mode.CheckIn;
+    }
+
+    private async Task ConfirmCheckInAsync()
+        => await SaveAsync(() => ReservationService.CheckInAsync(Id, checkInRequest), "De gast is ingecheckt.");
+
+    // One row per fellow traveller of the party: the known ones first, then empty rows for the missing ones.
+    private void StartTravellers()
+    {
+        if (reservation is null)
+            return;
+
+        ClearMessages();
+        List<TravellerRequest> known = reservation.Guests
+            .Where(guest => !guest.IsMainBooker)
+            .Select(guest => new TravellerRequest() { Name = guest.Name, BirthDate = guest.BirthDate })
+            .ToList();
+        int missing = Math.Max(reservation.NumberOfGuests - 1 - known.Count, 0);
+        travellersRequest = new StaffTravellersRequest()
+        {
+            CoTravellers = [.. known, .. Enumerable.Range(0, missing).Select(_ => new TravellerRequest())],
+        };
+        mode = Mode.Travellers;
+    }
+
+    private async Task SaveTravellersAsync()
+        => await SaveAsync(() => ReservationService.UpdateTravellersAsync(Id, travellersRequest), "De reisgenoten zijn opgeslagen.");
 
     // Starts with what is most likely paid: the deposit while it is due, then the remainder, then the security deposit.
     private void StartPayment()

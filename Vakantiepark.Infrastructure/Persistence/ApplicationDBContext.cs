@@ -29,6 +29,7 @@ namespace Vakantiepark.Infrastructure.Persistence
         public DbSet<Cleaning> Cleanings => Set<Cleaning>();
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<SwimSlot> SwimSlots => Set<SwimSlot>();
+        public DbSet<SwimReservation> SwimReservations => Set<SwimReservation>();
 
         public ApplicationDBContext(DbContextOptions<ApplicationDBContext> options)
             : base(options) { }
@@ -60,6 +61,7 @@ namespace Vakantiepark.Infrastructure.Persistence
             builder.Entity<Cleaning>(options => options.Configure());
             builder.Entity<Payment>(options => options.Configure());
             builder.Entity<SwimSlot>(options => options.Configure());
+            builder.Entity<SwimReservation>(options => options.Configure());
         }
     }
 }
