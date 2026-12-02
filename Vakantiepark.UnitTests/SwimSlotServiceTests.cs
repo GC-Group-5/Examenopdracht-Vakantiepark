@@ -329,11 +329,76 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
+        public async Task ReserveAsync_DailyLimitReachedForOneGuest_SaysOnePlace()
+        {
+            Booking booking = SetBooking(x => x.NumberOfGuests = 1);
+            SwimSlot slot = StoreSlot(Today.AddDays(1));
+            _swimReservationRepository.Setup(repository => repository.TryReserveAsync(It.IsAny<SwimReservation>(), It.IsAny<int>())).ReturnsAsync(SwimReservationResult.DailyLimitReached);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ReserveAsync(booking.Id, slot.Id, new CreateSwimReservationRequest() { NumberOfPeople = 1 }));
+
+            Assert.Contains("in totaal 1 plek reserveren", exception.Message);
+        }
+
+        [Fact]
         public async Task ReserveAsync_UnknownSlot_ThrowsKeyNotFoundException()
         {
             Booking booking = SetBooking();
 
             await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.ReserveAsync(booking.Id, Guid.NewGuid(), new CreateSwimReservationRequest() { NumberOfPeople = 1 }));
+        }
+
+        // #146: the reception reserves for a guest who calls, with the same rules as the guest himself.
+        [Fact]
+        public async Task ReserveForBookingNumberAsync_ValidRequest_SavesForThatBookingAndReturnsTheSlot()
+        {
+            Booking booking = SetBooking();
+            _bookingRepository.Setup(repository => repository.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
+            SwimSlot slot = StoreSlot(Today.AddDays(1));
+
+            SwimManagementSlotResponse response = await _sut.ReserveForBookingNumberAsync(slot.Id, new CreateStaffSwimReservationRequest() { BookingNumber = $" {booking.BookingNumber.ToLowerInvariant()} ", NumberOfPeople = 2 });
+
+            Assert.Equal(slot.Id, response.Id);
+            _swimReservationRepository.Verify(repository => repository.TryReserveAsync(
+                It.Is<SwimReservation>(reservation => reservation.BookingId == booking.Id && reservation.SwimSlotId == slot.Id && reservation.NumberOfPeople == 2),
+                booking.NumberOfGuests), Times.Once);
+        }
+
+        [Fact]
+        public async Task ReserveForBookingNumberAsync_UnknownBookingNumber_ThrowsKeyNotFoundExceptionAndSavesNothing()
+        {
+            SwimSlot slot = StoreSlot(Today.AddDays(1));
+
+            KeyNotFoundException exception = await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.ReserveForBookingNumberAsync(slot.Id, new CreateStaffSwimReservationRequest() { BookingNumber = "ONBEKEND", NumberOfPeople = 1 }));
+
+            Assert.Equal(SwimSlotService.BookingNumberNotFoundMessage, exception.Message);
+            VerifyNothingReserved();
+        }
+
+        [Fact]
+        public async Task ReserveForBookingNumberAsync_SlotAfterTheStay_ThrowsArgumentExceptionAndSavesNothing()
+        {
+            Booking booking = SetBooking();
+            _bookingRepository.Setup(repository => repository.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
+            SwimSlot slot = StoreSlot(booking.DepartureDate.AddDays(1));
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ReserveForBookingNumberAsync(slot.Id, new CreateStaffSwimReservationRequest() { BookingNumber = booking.BookingNumber, NumberOfPeople = 1 }));
+
+            Assert.Equal(CreateSwimReservationRequestValidation.NotDuringStayMessage, exception.Message);
+            VerifyNothingReserved();
+        }
+
+        [Fact]
+        public async Task ReserveForBookingNumberAsync_SlotFull_ThrowsArgumentException()
+        {
+            Booking booking = SetBooking();
+            _bookingRepository.Setup(repository => repository.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
+            SwimSlot slot = StoreSlot(Today.AddDays(1));
+            _swimReservationRepository.Setup(repository => repository.TryReserveAsync(It.IsAny<SwimReservation>(), It.IsAny<int>())).ReturnsAsync(SwimReservationResult.SlotFull);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ReserveForBookingNumberAsync(slot.Id, new CreateStaffSwimReservationRequest() { BookingNumber = booking.BookingNumber, NumberOfPeople = 2 }));
+
+            Assert.Equal(SwimSlotService.SlotFullMessage, exception.Message);
         }
 
         // US-25: staff overview, capacity and cancelling.

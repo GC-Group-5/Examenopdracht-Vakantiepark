@@ -21,6 +21,7 @@ namespace Vakantiepark.Application.Services
         public const string SlotNotFoundMessage = "Dit zwemmoment bestaat niet.";
         public const string SlotFullMessage = "Er is niet genoeg plek meer in dit zwemmoment. Kies minder personen of een ander moment.";
         public const string ReservationNotFoundMessage = "Deze zwembadreservering bestaat niet of is al geannuleerd.";
+        public const string BookingNumberNotFoundMessage = "Er is geen actieve boeking met dit boekingsnummer.";
 
         private static readonly CultureInfo Dutch = new CultureInfo("nl-NL");
 
@@ -86,6 +87,28 @@ namespace Vakantiepark.Application.Services
                 ?? throw new KeyNotFoundException(SlotNotFoundMessage);
             DateTimeOffset parkNow = TimeProvider.GetParkNow();
 
+            await ReservePlacesAsync(booking, slot, request, parkNow);
+
+            return await GetDayAsync(booking, slot.Date, parkNow);
+        }
+
+        // The same rules as the guest's own reservation: capacity, daily limit, during the stay and not started.
+        public async Task<SwimManagementSlotResponse> ReserveForBookingNumberAsync(Guid swimSlotId, CreateStaffSwimReservationRequest request)
+        {
+            Booking booking = await BookingRepository.GetByBookingNumberAsync(request.BookingNumber.Trim().ToUpperInvariant())
+                ?? throw new KeyNotFoundException(BookingNumberNotFoundMessage);
+            SwimSlot slot = await SwimSlotRepository.GetByIdAsync(swimSlotId)
+                ?? throw new KeyNotFoundException(SlotNotFoundMessage);
+            DateTimeOffset parkNow = TimeProvider.GetParkNow();
+
+            await ReservePlacesAsync(booking, slot, new CreateSwimReservationRequest() { NumberOfPeople = request.NumberOfPeople }, parkNow);
+
+            List<SwimReservation> reservations = await SwimReservationRepository.GetBySlotIdsWithBookingAsync([slot.Id]);
+            return slot.ToManagementResponse(reservations, parkNow);
+        }
+
+        private async Task ReservePlacesAsync(Booking booking, SwimSlot slot, CreateSwimReservationRequest request, DateTimeOffset parkNow)
+        {
             request.Validate(slot, booking, parkNow);
 
             SwimReservation reservation = new SwimReservation()
@@ -101,8 +124,6 @@ namespace Vakantiepark.Application.Services
 
             if (result == SwimReservationResult.DailyLimitReached)
                 throw new ArgumentException($"{CreateSwimReservationRequestValidation.DailyLimitMessage(booking.NumberOfGuests)} Kies minder personen.");
-
-            return await GetDayAsync(booking, slot.Date, parkNow);
         }
 
         // US-24: upcoming and past apart; a cancelled reservation is gone, the places are free again.

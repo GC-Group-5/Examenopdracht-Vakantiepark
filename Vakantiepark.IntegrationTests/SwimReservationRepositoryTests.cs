@@ -149,6 +149,24 @@ namespace Vakantiepark.IntegrationTests
             Assert.Equal(4, await ReservedInSlotAsync(afternoon));
         }
 
+        // #146: the reception adding places for a guest who already reserved shows him once in the overview.
+        [Fact]
+        public async Task TryReserveAsync_SameBookingInTheSameSlotAgain_AddsThePlacesToTheExistingReservation()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 16), capacity: 80, startTime: new TimeOnly(18, 0));
+            Booking booking = await CreateBookingAsync(numberOfGuests: 4);
+
+            SwimReservationResult first = await ReserveAsync(booking, slot, 2);
+            SwimReservationResult second = await ReserveAsync(booking, slot, 1);
+
+            Assert.Equal(SwimReservationResult.Reserved, first);
+            Assert.Equal(SwimReservationResult.Reserved, second);
+            await using ApplicationDBContext context = Database.CreateContext();
+            SwimReservation reservation = await context.SwimReservations.SingleAsync(x => x.SwimSlotId == slot.Id);
+            Assert.Equal(3, reservation.NumberOfPeople);
+            Assert.NotNull(reservation.UpdatedAt);
+        }
+
         // US-24: moving to another day counts against that day's limit, and nothing changes when it is refused.
         [Fact]
         public async Task TryMoveAsync_AnotherDayAlreadyFull_DailyLimitReachedAndNothingMoves()

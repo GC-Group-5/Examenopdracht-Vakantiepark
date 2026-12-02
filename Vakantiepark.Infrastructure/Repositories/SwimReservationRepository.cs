@@ -103,9 +103,19 @@ namespace Vakantiepark.Infrastructure.Repositories
             if (await GetReservedPlacesForBookingOnAsync(reservation.BookingId, slot.Date) + reservation.NumberOfPeople > maxPlacesPerDay)
                 return SwimReservationResult.DailyLimitReached;
 
-            reservation.CreatedAt = DateTime.UtcNow;
-            Set.Add(reservation);
-            await Context.SaveChangesAsync();
+            // A booking has one reservation per slot, so the overview shows the guest once with all his places.
+            SwimReservation? existing = await Set
+                .SingleOrDefaultAsync(x => x.DeletedAt == null && x.BookingId == reservation.BookingId && x.SwimSlotId == slot.Id);
+            if (existing is null)
+            {
+                await AddAsync(reservation);
+            }
+            else
+            {
+                existing.NumberOfPeople += reservation.NumberOfPeople;
+                await UpdateAsync(existing);
+            }
+
             await transaction.CommitAsync();
             return SwimReservationResult.Reserved;
         }

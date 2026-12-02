@@ -20,5 +20,8 @@ namespace Vakantiepark.Application.Interfaces
         Task<List<SwimManagementSlotResponse>> GetManagementByDateAsync(DateOnly date);
         Task<SwimManagementSlotResponse> UpdateCapacityAsync(Guid swimSlotId, ChangeSwimSlotCapacityRequest request);
         Task CancelReservationAsync(Guid reservationId);
+
+        // US-23/US-33: the reception reserves for a guest who calls; returns the slot as staff see it now.
+        Task<SwimManagementSlotResponse> ReserveForBookingNumberAsync(Guid swimSlotId, CreateStaffSwimReservationRequest request);
     }
 }
