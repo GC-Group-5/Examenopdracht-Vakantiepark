@@ -43,6 +43,9 @@ namespace Vakantiepark.Domain.Entities
         public int SwimSlotMinutes { get; set; }
         public int SwimSlotDefaultCapacity { get; set; }
 
+        // US-24: how long before a swim slot starts a guest may still cancel or move it, in minutes.
+        public int SwimCancellationMinutesBeforeStart { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }

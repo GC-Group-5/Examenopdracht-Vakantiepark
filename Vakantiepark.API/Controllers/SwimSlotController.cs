@@ -50,5 +50,33 @@ namespace Vakantiepark.API.Controllers
 
             return await RunAsync(() => SwimSlotService.ReserveAsync(bookingId, id, request), "Je zwemmoment is gereserveerd.");
         }
+
+        // US-24: the guest's own reservations; the booking always comes from the token.
+        [HttpGet("Reservations")]
+        public async Task<IActionResult> GetMyReservationsAsync()
+        {
+            if (User.GetBookingId() is not Guid bookingId)
+                return Unauthorized(ApiResponse<MySwimReservationsResponse>.Fail());
+
+            return await RunAsync(() => SwimSlotService.GetMyReservationsAsync(bookingId));
+        }
+
+        [HttpPost("Reservations/{id:guid}/Cancel")]
+        public async Task<IActionResult> CancelMyReservationAsync(Guid id)
+        {
+            if (User.GetBookingId() is not Guid bookingId)
+                return Unauthorized(ApiResponse<MySwimReservationsResponse>.Fail());
+
+            return await RunAsync(() => SwimSlotService.CancelMyReservationAsync(bookingId, id), "Je zwembadreservering is geannuleerd.");
+        }
+
+        [HttpPost("Reservations/{id:guid}/Move")]
+        public async Task<IActionResult> MoveMyReservationAsync(Guid id, MoveSwimReservationRequest request)
+        {
+            if (User.GetBookingId() is not Guid bookingId)
+                return Unauthorized(ApiResponse<MySwimReservationsResponse>.Fail());
+
+            return await RunAsync(() => SwimSlotService.MoveMyReservationAsync(bookingId, id, request), "Je zwemmoment is verplaatst.");
+        }
     }
 }
