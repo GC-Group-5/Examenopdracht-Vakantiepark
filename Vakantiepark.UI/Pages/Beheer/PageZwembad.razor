@@ -1,0 +1,359 @@
+@page "/beheer/zwembad"
+@attribute [Authorize(Roles = Roles.Staff)]
+@using System.Globalization
+@using Vakantiepark.Shared.DTOs.Swimming
+@inject ISwimSlotService SwimSlotService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Zwembad | Vakantiepark D'r op Uut</PageTitle>
+
+<section class="page-head">
+    <div class="container">
+        <div class="eyebrow">Beheeromgeving</div>
+        <h1 class="page-title mt-2">Zwembad</h1>
+        <p class="page-intro mt-4">@Intro</p>
+        <a class="btn btn-du-light mt-3" href="beheer">Terug naar beheer</a>
+    </div>
+</section>
+
+<section class="section-pad">
+    <div class="container">
+        <div class="detail-meta-card p-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6 col-lg-4">
+                    <label class="form-label fw-semibold" for="pool-date">Datum</label>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-du-light" aria-label="Vorige dag" @onclick="() => ShowDay(date.AddDays(-1))">‹</button>
+                        <div class="flex-grow-1">
+                            <InputDutchDate id="pool-date" class="form-control" @bind-Value="chosenDate" @bind-Value:after="ShowChosenDate" MinYear="@(Today.Year - 1)" MaxYear="@(Today.Year + 1)" />
+                        </div>
+                        <button type="button" class="btn btn-du-light" aria-label="Volgende dag" @onclick="() => ShowDay(date.AddDays(1))">›</button>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="button" class="btn btn-du w-100" disabled="@(date == Today)" @onclick="() => ShowDay(Today)">Vandaag</button>
+                </div>
+            </div>
+        </div>
+
+        @if (message is not null)
+        {
+            <div class="alert @(messageIsError ? "alert-danger" : "alert-success") mt-4 mb-0" role="status">@message</div>
+        }
+
+        <LoadState TValue="List<SwimManagementSlotResponse>" Value="slots" ErrorMessage="@errorMessage" IsEmpty="value => value.Count == 0"
+                   EmptyMessage="Op deze dag is het zwembad dicht." LoadingText="De tijdsblokken worden geladen…" Class="mt-4" Context="daySlots">
+            <div class="row g-3 mt-2">
+                <div class="col-12 col-md-4">
+                    <div class="info-block">
+                        <div class="small text-muted-du">Gereserveerd</div>
+                        <strong class="fs-2">@daySlots.Sum(slot => slot.ReservedPlaces)</strong>
+                        <span class="text-muted-du">van @daySlots.Sum(slot => slot.Capacity) plekken</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="info-block">
+                        <div class="small text-muted-du">Tijdsblokken vol</div>
+                        <strong class="fs-2">@daySlots.Count(slot => slot.ReservedPlaces >= slot.Capacity)</strong>
+                        <span class="text-muted-du">van @daySlots.Count</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="info-block @(daySlots.Any(slot => slot.PlacesOverCapacity > 0) ? "pool-kpi-warning" : null)">
+                        <div class="small text-muted-du">Boven de capaciteit</div>
+                        <strong class="fs-2">@daySlots.Count(slot => slot.PlacesOverCapacity > 0)</strong>
+                        <span class="text-muted-du">tijdsblokken</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mt-1">
+                @foreach (SwimManagementSlotResponse slot in daySlots)
+                {
+                    <div class="col-12 col-xl-6">
+                        <article class="detail-meta-card pool-slot @(slot.HasStarted ? "pool-slot-past" : null)">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <h2 class="h4 mb-0">@slot.StartTime.ToString(DateFormats.Time) – @slot.EndTime.ToString(DateFormats.Time)</h2>
+                                <span class="badge rounded-pill @StatusClass(StateOf(slot))">@StatusText(StateOf(slot))</span>
+                            </div>
+
+                            <div class="d-flex justify-content-between small mt-3 mb-1">
+                                <span><strong>@slot.ReservedPlaces</strong> van @slot.Capacity plekken gereserveerd</span>
+                                <span class="text-muted-du">@PlacesLeftText(slot)</span>
+                            </div>
+                            <div class="progress pool-progress" role="progressbar" aria-label="Bezetting @slot.StartTime.ToString(DateFormats.Time)"
+                                 aria-valuenow="@slot.ReservedPlaces" aria-valuemin="0" aria-valuemax="@slot.Capacity">
+                                <div class="progress-bar @BarClass(slot)" style="width: @FillPercentage(slot)%"></div>
+                            </div>
+
+                            @if (slot.PlacesOverCapacity > 0)
+                            {
+                                <div class="alert alert-warning small mt-3 mb-0" role="status">
+                                    @PeopleLabel(slot.PlacesOverCapacity) boven de capaciteit. Zij houden hun plek; nieuwe reserveringen passen pas weer als er ruimte is.
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(slot.CapacityChangeReason))
+                            {
+                                <p class="small text-muted-du mt-3 mb-0">Capaciteit aangepast: @slot.CapacityChangeReason</p>
+                            }
+
+                            @if (editingSlotId == slot.Id)
+                            {
+                                @* US-25: only a beheerder; a lower capacity than reserved is allowed, with the consequence shown first. *@
+                                <EditForm Model="capacityRequest" OnValidSubmit="SaveCapacityAsync" class="pool-capacity-form mt-3">
+                                    <DataAnnotationsValidator />
+                                    <div class="row g-2">
+                                        <div class="col-4">
+                                            <label class="form-label fw-semibold small" for="@($"capacity-{slot.Id}")">Capaciteit</label>
+                                            <InputNumber id="@($"capacity-{slot.Id}")" class="form-control" min="0" max="@ChangeSwimSlotCapacityRequest.MaximumCapacity" @bind-Value="capacityRequest.Capacity" />
+                                        </div>
+                                        <div class="col-8">
+                                            <label class="form-label fw-semibold small" for="@($"reason-{slot.Id}")">Reden</label>
+                                            <InputText id="@($"reason-{slot.Id}")" class="form-control" placeholder="Bijvoorbeeld: onderhoud glijbaan" @bind-Value="capacityRequest.Reason" />
+                                        </div>
+                                    </div>
+                                    <ValidationMessage For="() => capacityRequest.Capacity" />
+                                    <ValidationMessage For="() => capacityRequest.Reason" />
+                                    @if (capacityRequest.Capacity < slot.ReservedPlaces)
+                                    {
+                                        <div class="small text-danger mt-2">Er zijn al @slot.ReservedPlaces plekken gereserveerd. @PeopleLabel(slot.ReservedPlaces - capacityRequest.Capacity) komen dan boven de capaciteit; zij houden hun plek.</div>
+                                    }
+                                    <div class="d-flex gap-2 mt-3">
+                                        <button type="submit" class="btn btn-du btn-sm" disabled="@isBusy">@(isBusy ? "Bezig met opslaan…" : "Opslaan")</button>
+                                        <button type="button" class="btn btn-du-light btn-sm" @onclick="CloseCapacityForm" disabled="@isBusy">Terug</button>
+                                    </div>
+                                </EditForm>
+                            }
+
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                @if (slot.Reservations.Count > 0)
+                                {
+                                    <button type="button" class="btn btn-du-light btn-sm" aria-expanded="@expandedSlotIds.Contains(slot.Id)" @onclick="() => ToggleReservations(slot.Id)">
+                                        @(expandedSlotIds.Contains(slot.Id) ? "Verberg reserveringen" : $"Toon {ReservationsLabel(slot.Reservations.Count)}")
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted-du align-self-center">Nog geen reserveringen.</span>
+                                }
+                                @if (isBeheerder && !slot.HasStarted && editingSlotId != slot.Id)
+                                {
+                                    <button type="button" class="btn btn-du-light btn-sm ms-auto" @onclick="() => OpenCapacityForm(slot)" disabled="@isBusy">Capaciteit wijzigen</button>
+                                }
+                            </div>
+
+                            @if (expandedSlotIds.Contains(slot.Id) && slot.Reservations.Count > 0)
+                            {
+                                <ul class="list-unstyled pool-reservations mt-3 mb-0">
+                                    @foreach (SwimReservationResponse reservation in slot.Reservations)
+                                    {
+                                        <li class="d-flex flex-wrap align-items-center gap-2">
+                                            <div class="flex-grow-1">
+                                                <span class="fw-semibold">@reservation.GuestName</span>
+                                                <span class="text-muted-du small">· <a class="admin-link" href="beheer/reserveringen/@reservation.BookingId">@reservation.BookingNumber</a></span>
+                                            </div>
+                                            <span class="badge rounded-pill badge-soft">@PeopleLabel(reservation.NumberOfPeople)</span>
+                                            @if (isBeheerder && !slot.HasStarted)
+                                            {
+                                                @if (confirmingReservationId == reservation.Id)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => CancelReservationAsync(reservation.Id)" disabled="@isBusy">@(isBusy ? "Bezig…" : "Ja, annuleren")</button>
+                                                    <button type="button" class="btn btn-sm btn-du-light" @onclick="() => confirmingReservationId = null" disabled="@isBusy">Nee</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-du-light text-danger" @onclick="() => confirmingReservationId = reservation.Id" disabled="@isBusy">Annuleren</button>
+                                                }
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                                @if (confirmingReservationId is Guid confirming && slot.Reservations.Any(reservation => reservation.Id == confirming))
+                                {
+                                    <p class="small text-muted-du mt-2 mb-0">De gast krijgt een e-mail dat dit zwemmoment is geannuleerd.</p>
+                                }
+                            }
+                        </article>
+                    </div>
+                }
+            </div>
+        </LoadState>
+    </div>
+</section>
+
+@code {
+    // Almost full from here, so reception sees which blocks to steer guests away from.
+    private const int AlmostFullPercentage = 80;
+
+    [SupplyParameterFromQuery(Name = "datum")]
+    public string? DateFromQuery { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    private DateOnly date;
+    private DateOnly chosenDate;
+    private List<SwimManagementSlotResponse>? slots;
+    private string? errorMessage;
+    private bool isBeheerder;
+    private readonly HashSet<Guid> expandedSlotIds = [];
+    private Guid? editingSlotId;
+    private ChangeSwimSlotCapacityRequest capacityRequest = new ChangeSwimSlotCapacityRequest();
+    private Guid? confirmingReservationId;
+    private bool isBusy;
+    private string? message;
+    private bool messageIsError;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private string Intro => date == Today
+        ? $"Wie er vandaag ({date.ToString(DateFormats.DayAndDate)}) komt zwemmen, per tijdsblok."
+        : $"Wie er op {date.ToString(DateFormats.DayAndDate)} komt zwemmen, per tijdsblok.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState state = await AuthenticationState;
+        isBeheerder = state.User.IsInRole(Roles.Beheerder);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        date = DateOnly.TryParseExact(DateFromQuery, DateFormats.Query, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsed) ? parsed : Today;
+        chosenDate = date;
+        expandedSlotIds.Clear();
+        CloseCapacityForm();
+        confirmingReservationId = null;
+        message = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        slots = null;
+        errorMessage = null;
+
+        ApiResponse<List<SwimManagementSlotResponse>> response = await SwimSlotService.GetManagementByDateAsync(date);
+        if (response.Succeeded && response.Value is not null)
+            slots = response.Value;
+        else
+            errorMessage = response.Message ?? "De tijdsblokken konden niet worden geladen. Probeer het later opnieuw.";
+    }
+
+    // The day lives in the address, so the back button from a reservation returns to the same day.
+    private void ShowChosenDate()
+        => ShowDay(chosenDate);
+
+    private void ShowDay(DateOnly day)
+        => NavigationManager.NavigateTo($"beheer/zwembad?datum={day.ToString(DateFormats.Query, CultureInfo.InvariantCulture)}");
+
+    private void ToggleReservations(Guid slotId)
+    {
+        if (!expandedSlotIds.Remove(slotId))
+            expandedSlotIds.Add(slotId);
+    }
+
+    private void OpenCapacityForm(SwimManagementSlotResponse slot)
+    {
+        message = null;
+        editingSlotId = slot.Id;
+        capacityRequest = new ChangeSwimSlotCapacityRequest() { Capacity = slot.Capacity };
+    }
+
+    private void CloseCapacityForm()
+        => editingSlotId = null;
+
+    // The answer is the slot as it is now, so only that card changes and the rest of the page stays put.
+    private async Task SaveCapacityAsync()
+    {
+        if (editingSlotId is not Guid slotId || slots is null)
+            return;
+
+        isBusy = true;
+        ApiResponse<SwimManagementSlotResponse> response = await SwimSlotService.UpdateCapacityAsync(slotId, capacityRequest);
+        isBusy = false;
+
+        ShowResult(response.Succeeded, response.Message, "De capaciteit kon niet worden gewijzigd.");
+        if (!response.Succeeded || response.Value is null)
+            return;
+
+        int index = slots.FindIndex(slot => slot.Id == slotId);
+        if (index >= 0)
+            slots[index] = response.Value;
+        CloseCapacityForm();
+    }
+
+    private async Task CancelReservationAsync(Guid reservationId)
+    {
+        isBusy = true;
+        ApiResponse<object> response = await SwimSlotService.CancelReservationAsync(reservationId);
+        isBusy = false;
+        confirmingReservationId = null;
+
+        ShowResult(response.Succeeded, response.Message, "De reservering kon niet worden geannuleerd.");
+        if (response.Succeeded)
+        {
+            HashSet<Guid> keepOpen = [.. expandedSlotIds];
+            await LoadAsync();
+            expandedSlotIds.UnionWith(keepOpen);
+        }
+    }
+
+    private void ShowResult(bool succeeded, string? text, string fallback)
+    {
+        messageIsError = !succeeded;
+        message = text ?? (succeeded ? null : fallback);
+    }
+
+    private static int FillPercentage(SwimManagementSlotResponse slot)
+        => slot.Capacity <= 0 ? 100 : Math.Min(100, slot.ReservedPlaces * 100 / slot.Capacity);
+
+    private enum SlotState { Past, OverCapacity, Full, AlmostFull, Free }
+
+    private static SlotState StateOf(SwimManagementSlotResponse slot)
+    {
+        if (slot.HasStarted)
+            return SlotState.Past;
+
+        if (slot.PlacesOverCapacity > 0)
+            return SlotState.OverCapacity;
+
+        if (slot.ReservedPlaces >= slot.Capacity)
+            return SlotState.Full;
+
+        return FillPercentage(slot) >= AlmostFullPercentage ? SlotState.AlmostFull : SlotState.Free;
+    }
+
+    private static string StatusText(SlotState state) => state switch
+    {
+        SlotState.Past => "Voorbij",
+        SlotState.OverCapacity => "Boven capaciteit",
+        SlotState.Full => "Vol",
+        SlotState.AlmostFull => "Bijna vol",
+        _ => "Plek",
+    };
+
+    private static string StatusClass(SlotState state) => state switch
+    {
+        SlotState.Past => "text-bg-secondary",
+        SlotState.OverCapacity or SlotState.Full => "text-bg-danger",
+        SlotState.AlmostFull => "text-bg-warning",
+        _ => "text-bg-success",
+    };
+
+    private static string BarClass(SwimManagementSlotResponse slot) => StateOf(slot) switch
+    {
+        SlotState.OverCapacity or SlotState.Full => "bg-danger",
+        SlotState.AlmostFull => "bg-warning",
+        _ => "pool-bar",
+    };
+
+    private static string PlacesLeftText(SwimManagementSlotResponse slot)
+        => slot.ReservedPlaces >= slot.Capacity ? "Geen plek meer" : $"Nog {slot.Capacity - slot.ReservedPlaces} vrij";
+
+    private static string PeopleLabel(int numberOfPeople)
+        => numberOfPeople == 1 ? "1 persoon" : $"{numberOfPeople} personen";
+
+    private static string ReservationsLabel(int count)
+        => count == 1 ? "1 reservering" : $"{count} reserveringen";
+}

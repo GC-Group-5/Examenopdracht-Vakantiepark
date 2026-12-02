@@ -70,5 +70,8 @@ namespace Vakantiepark.UI.Application.Services
 
         public async Task<ApiResponse<ReservationDetailResponse>> UpdateTravellersAsync(Guid id, StaffTravellersRequest request)
             => await HttpService.PutAsync<ReservationDetailResponse, StaffTravellersRequest>($"/Reservations/{id}/Travellers", request);
+
+        public async Task<ApiResponse<BookingResponse>> CreatePhoneBookingAsync(CreateBookingRequest request)
+            => await HttpService.PostAsync<BookingResponse, CreateBookingRequest>("/Reservations/Phone", request);
     }
 }

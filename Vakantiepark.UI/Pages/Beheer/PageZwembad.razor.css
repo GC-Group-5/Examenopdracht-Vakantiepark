@@ -1,0 +1,35 @@
+/* US-25: a card per time block with an occupancy bar; past blocks fade so the coming ones stand out. */
+.pool-slot {
+    height: 100%;
+    border-top: 4px solid var(--du-aqua);
+}
+
+.pool-slot-past {
+    border-top-color: var(--du-line);
+    opacity: .7;
+}
+
+.pool-progress {
+    height: .6rem;
+    border-radius: 999px;
+    background: var(--du-cream);
+}
+
+.pool-bar {
+    background: var(--du-aqua);
+}
+
+.pool-capacity-form {
+    padding: 1rem;
+    border-radius: 1rem;
+    background: var(--du-cream);
+}
+
+.pool-reservations li {
+    padding: .5rem 0;
+    border-top: 1px solid var(--du-line);
+}
+
+.pool-kpi-warning {
+    border-color: var(--du-danger);
+}
