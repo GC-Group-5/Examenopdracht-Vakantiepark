@@ -1,3 +1,4 @@
+using Vakantiepark.Application.Interfaces;
 using Vakantiepark.Infrastructure.Persistence;
 using Vakantiepark.Infrastructure.Settings;
 using Vakantiepark.Application.Settings;
@@ -63,6 +64,10 @@ namespace Vakantiepark.API
                 await context.SeedAccommodationsAsync();
                 await context.SeedParkConfigurationAsync();
                 await context.SeedParkFacilitiesAsync();
+
+                // US-26: demo bookings need the price rules from Application, so they come last and only in development.
+                if (app.Environment.IsDevelopment())
+                    await scope.ServiceProvider.GetRequiredService<IDemoDataService>().SeedAsync();
             }
 
             app.UseExceptionHandler("/error");

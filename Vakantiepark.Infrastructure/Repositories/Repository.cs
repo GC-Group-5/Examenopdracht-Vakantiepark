@@ -32,6 +32,17 @@ namespace Vakantiepark.Infrastructure.Repositories
             return entity;
         }
 
+        public async Task AddRangeAsync(List<TEntity> entities)
+        {
+            // A CreatedAt that is already set is kept, so a demo booking shows the day it was booked.
+            DateTime now = DateTime.UtcNow;
+            foreach (TEntity entity in entities.Where(entity => entity.CreatedAt == default))
+                entity.CreatedAt = now;
+
+            Set.AddRange(entities);
+            await Context.SaveChangesAsync();
+        }
+
         public async Task UpdateAsync(TEntity entity)
         {
             entity.UpdatedAt = DateTime.UtcNow;
