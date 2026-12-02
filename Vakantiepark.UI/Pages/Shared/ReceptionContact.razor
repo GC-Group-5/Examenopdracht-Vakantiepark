@@ -1,0 +1,15 @@
+@* US-59: the reception with the storingsnummer for when it is closed; on "Mijn boeking" and the park information. *@
+<div class="p-4 border rounded-4 bg-white">
+    <p class="mb-2">Receptie: <a href="tel:@ParkInfo.PhoneLink">@ParkInfo.Phone</a> (@ParkInfo.ReceptionHours.ToLowerInvariant())</p>
+    @if (!string.IsNullOrEmpty(FaultPhoneNumber))
+    {
+        <p class="mb-2">Receptie gesloten? Bel bij een storing of probleem het storingsnummer <a class="fw-semibold" href="tel:@FaultPhoneNumber.Replace(" ", "")">@FaultPhoneNumber</a>.</p>
+    }
+    <p class="mb-0 fw-semibold text-danger">Bij levensgevaar: bel altijd 112.</p>
+</div>
+
+@code {
+    // Empty while it is not loaded; the reception and 112 are shown anyway.
+    [Parameter]
+    public string? FaultPhoneNumber { get; set; }
+}

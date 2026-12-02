@@ -6,5 +6,7 @@
         Reserved,
         SlotFull,
         DailyLimitReached,
+        // US-24: moving to another slot succeeded.
+        Moved,
     }
 }

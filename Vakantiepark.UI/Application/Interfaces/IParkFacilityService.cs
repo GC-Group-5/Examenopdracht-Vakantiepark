@@ -7,5 +7,6 @@ namespace Vakantiepark.UI.Application.Interfaces
     public interface IParkFacilityService
     {
         Task<ApiResponse<List<ParkFacilityResponse>>> GetAllAsync();
+        Task<ApiResponse<string>> GetFaultPhoneNumberAsync();
     }
 }

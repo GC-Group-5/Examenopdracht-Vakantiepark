@@ -820,6 +820,12 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("deposit_percentage");
 
+                    b.Property<string>("FaultPhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("fault_phone_number");
+
                     b.Property<int>("FreeCancellationDaysBeforeArrival")
                         .HasColumnType("integer")
                         .HasColumnName("free_cancellation_days_before_arrival");
@@ -857,6 +863,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("security_deposit");
+
+                    b.Property<int>("SwimCancellationMinutesBeforeStart")
+                        .HasColumnType("integer")
+                        .HasColumnName("swim_cancellation_minutes_before_start");
 
                     b.Property<int>("SwimSlotDefaultCapacity")
                         .HasColumnType("integer")

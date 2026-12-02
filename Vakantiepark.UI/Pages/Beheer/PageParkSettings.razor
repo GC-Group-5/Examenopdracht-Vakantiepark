@@ -123,6 +123,12 @@
                                     </div>
                                     <ValidationMessage For="() => settings.Rules.PetCleaningFee" />
                                 </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="fault-phone">Storingsnummer</label>
+                                    <InputText id="fault-phone" type="tel" class="form-control" maxlength="20" @bind-Value="settings.Rules.FaultPhoneNumber" />
+                                    <div class="form-text">Voor gasten als de receptie gesloten is.</div>
+                                    <ValidationMessage For="() => settings.Rules.FaultPhoneNumber" />
+                                </div>
                             </div>
                         </fieldset>
                     </div>
@@ -181,6 +187,21 @@
                                     <label class="form-label" for="bank-account-name">Ten name van</label>
                                     <InputText id="bank-account-name" class="form-control" maxlength="100" @bind-Value="settings.Rules.BankAccountName" />
                                     <ValidationMessage For="() => settings.Rules.BankAccountName" />
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="col-12">
+                        <fieldset class="p-4 border rounded-4 bg-white">
+                            <legend class="h5 float-none">Zwembad</legend>
+                            <div class="row g-3">
+                                <div class="col-md-6 col-xl-3">
+                                    <label class="form-label" for="swim-cancellation">Zwemmoment annuleren of verplaatsen tot</label>
+                                    <div class="input-group">
+                                        <InputNumber id="swim-cancellation" class="form-control" @bind-Value="settings.Rules.SwimCancellationMinutesBeforeStart" />
+                                        <span class="input-group-text">minuten voor aanvang</span>
+                                    </div>
+                                    <ValidationMessage For="() => settings.Rules.SwimCancellationMinutesBeforeStart" />
                                 </div>
                             </div>
                         </fieldset>
