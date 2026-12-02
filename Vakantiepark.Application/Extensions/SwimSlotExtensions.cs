@@ -49,15 +49,15 @@ namespace Vakantiepark.Application.Extensions
             return slot.Date > parkToday || slot.StartTime > TimeOnly.FromDateTime(parkNow.DateTime);
         }
 
-        // No reservations exist before US-23, so every place of a slot is still free.
-        public static SwimSlotResponse ToResponse(this SwimSlot slot) => new()
+        // US-23: what is reserved comes off the capacity; a capacity lowered later never shows below zero.
+        public static SwimSlotResponse ToResponse(this SwimSlot slot, int reservedPlaces) => new()
         {
             Id = slot.Id,
             StartTime = slot.StartTime,
             EndTime = slot.EndTime,
             Capacity = slot.Capacity,
-            RemainingPlaces = slot.Capacity,
-            IsFull = slot.Capacity <= 0,
+            RemainingPlaces = Math.Max(slot.Capacity - reservedPlaces, 0),
+            IsFull = slot.Capacity - reservedPlaces <= 0,
         };
     }
 }

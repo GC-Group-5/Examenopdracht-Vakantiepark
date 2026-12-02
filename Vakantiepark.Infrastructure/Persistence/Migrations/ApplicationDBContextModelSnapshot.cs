@@ -986,6 +986,49 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.ToTable("seasons", (string)null);
                 });
 
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.SwimReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("NumberOfPeople")
+                        .HasColumnType("integer")
+                        .HasColumnName("number_of_people");
+
+                    b.Property<Guid>("SwimSlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("swim_slot_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_swim_reservations");
+
+                    b.HasIndex("BookingId")
+                        .HasDatabaseName("ix_swim_reservations_booking_id");
+
+                    b.HasIndex("SwimSlotId")
+                        .HasDatabaseName("ix_swim_reservations_swim_slot_id");
+
+                    b.ToTable("swim_reservations", (string)null);
+                });
+
             modelBuilder.Entity("Vakantiepark.Domain.Entities.SwimSlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1430,6 +1473,27 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Navigation("Booking");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.SwimReservation", b =>
+                {
+                    b.HasOne("Vakantiepark.Domain.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_swim_reservations_bookings_booking_id");
+
+                    b.HasOne("Vakantiepark.Domain.Entities.SwimSlot", "SwimSlot")
+                        .WithMany()
+                        .HasForeignKey("SwimSlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_swim_reservations_swim_slots_swim_slot_id");
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("SwimSlot");
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.TrustedDevice", b =>
