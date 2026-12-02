@@ -1,6 +1,5 @@
 using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Interfaces;
-using Vakantiepark.Application.Validations.Booking;
 using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Interfaces.Repositories;
 using Vakantiepark.Shared.DTOs.Price;
@@ -47,18 +46,7 @@ namespace Vakantiepark.Application.Services
             int numberOfChildrenUnder12,
             int numberOfPets)
         {
-            if (numberOfGuests < 1)
-                throw new ArgumentException("Er moet minimaal één gast zijn.", nameof(numberOfGuests));
-            if (numberOfPets < 0)
-                throw new ArgumentException("Het aantal huisdieren kan niet negatief zijn.", nameof(numberOfPets));
-
-            CreateBookingRequestValidation.ValidateChildrenUnder12(numberOfGuests, numberOfChildrenUnder12);
-            int personsPayingTax = numberOfGuests - numberOfChildrenUnder12;
-
-            // The departure day is excluded: that night is not billed.
-            int nights = departureDate.DayNumber - arrivalDate.DayNumber;
-            if (nights < 1)
-                throw new ArgumentException("De vertrekdatum moet na de aankomstdatum liggen.", nameof(departureDate));
+            StayPriceCalculator.ValidateStay(arrivalDate, departureDate, numberOfGuests, numberOfChildrenUnder12, numberOfPets);
 
             AccommodationType? type = await TypeRepository.GetBySlugAsync(accommodationTypeSlug);
             if (type is null)
@@ -66,53 +54,11 @@ namespace Vakantiepark.Application.Services
 
             NightPriceCalculator nightPrices = new NightPriceCalculator(
                 type, await SeasonRepository.GetAllAsync(), await PriceRepository.GetAllAsync());
-            List<TouristTaxRate> taxRates = (await TouristTaxRateRepository.GetAllAsync())
-                .OrderBy(rate => rate.ValidFrom)
-                .ToList();
-            if (taxRates.Count == 0)
-                throw new InvalidOperationException("Er is nog geen toeristenbelastingtarief ingesteld.");
+            List<TouristTaxRate> taxRates = (await TouristTaxRateRepository.GetAllAsync()).ToList();
+            ParkSettings settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
+                ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
 
-            decimal accommodationPrice = 0m;
-            decimal touristTax = 0m;
-            DateOnly night = arrivalDate;
-
-            for (int i = 0; i < nights; i++)
-            {
-                // Acceptance criterion: a night that falls in no season
-                // is priced with the type's default night price.
-                accommodationPrice += nightPrices.PriceOf(night);
-
-                // The valid tax rate of a night is the rate with the newest
-                // ValidFrom on or before that night.
-                TouristTaxRate? taxRate = taxRates.LastOrDefault(tax => tax.ValidFrom <= night);
-                if (taxRate is null)
-                    throw new InvalidOperationException($"Voor de nacht van {night:dd-MM-yyyy} is nog geen geldig toeristenbelastingtarief ingesteld.");
-
-                touristTax += personsPayingTax * taxRate.AmountPerPersonPerNight;
-
-                night = night.AddDays(1);
-            }
-
-            decimal cleaningFee = type.CleaningFee;
-            ParkSettings? settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault();
-            if (settings is null)
-                throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
-
-            decimal petCleaningFee = numberOfPets > 0 ? settings.PetCleaningFee : 0m;
-            decimal totalPrice = accommodationPrice + cleaningFee + petCleaningFee + touristTax;
-            decimal deposit = Math.Round(totalPrice * settings.DepositPercentage / 100m, 2, MidpointRounding.AwayFromZero);
-
-            return new PriceSpecificationResponse
-            {
-                AccommodationPrice = accommodationPrice,
-                CleaningFee = cleaningFee,
-                PetCleaningFee = petCleaningFee,
-                TouristTax = touristTax,
-                TotalPrice = totalPrice,
-                // Every stay, camping pitches included (client review of 19 November).
-                SecurityDeposit = settings.SecurityDeposit,
-                Deposit = deposit,
-            };
+            return StayPriceCalculator.Calculate(type, nightPrices, taxRates, settings, arrivalDate, departureDate, numberOfGuests, numberOfChildrenUnder12, numberOfPets);
         }
     }
 }
