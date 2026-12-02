@@ -75,12 +75,12 @@
 
                 <div class="mb-3">
                     <label class="form-label" for="facility-name">Naam</label>
-                    <InputText id="facility-name" class="form-control" @bind="form.Name" disabled="@isBusy" />
+                    <InputText id="facility-name" class="form-control" @bind-Value="form.Name" disabled="@isBusy" />
                     <ValidationMessage For="() => form.Name" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="facility-description">Beschrijving</label>
-                    <InputText id="facility-description" class="form-control" @bind="form.Description" disabled="@isBusy" />
+                    <InputText id="facility-description" class="form-control" @bind-Value="form.Description" disabled="@isBusy" />
                     <ValidationMessage For="() => form.Description" />
                 </div>
                 <div class="row g-3 mb-3">
@@ -96,18 +96,18 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="facility-location">Locatie</label>
-                        <InputText id="facility-location" class="form-control" @bind="form.Location" disabled="@isBusy" />
+                        <InputText id="facility-location" class="form-control" @bind-Value="form.Location" disabled="@isBusy" />
                         <ValidationMessage For="() => form.Location" />
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="facility-photo">Foto (URL)</label>
-                        <InputText id="facility-photo" class="form-control" @bind="form.PhotoUrl" disabled="@isBusy" />
+                        <InputText id="facility-photo" class="form-control" @bind-Value="form.PhotoUrl" disabled="@isBusy" />
                         <ValidationMessage For="() => form.PhotoUrl" />
                     </div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="facility-extra">Extra regel</label>
-                    <InputText id="facility-extra" class="form-control" @bind="form.ExtraRule" placeholder="zoals: keuken sluit om 21:30" disabled="@isBusy" />
+                    <InputText id="facility-extra" class="form-control" @bind-Value="form.ExtraRule" placeholder="zoals: keuken sluit om 21:30" disabled="@isBusy" />
                     <ValidationMessage For="() => form.ExtraRule" />
                 </div>
 
@@ -143,6 +143,11 @@
 
 @code {
     private const string LoadFailedMessage = "De parkinformatie kon niet worden opgehaald. Probeer het opnieuw.";
+
+    // Monday first, as in a Dutch week; DayOfWeek starts on Sunday.
+    private static readonly DayOfWeek[] Week = Enum.GetValues<DayOfWeek>()
+        .OrderBy(day => ((int)day + 6) % 7)
+        .ToArray();
 
     private List<ParkFacilityResponse>? facilities;
     private string? errorMessage;
@@ -257,12 +262,12 @@
     }
 
     private static List<FacilityDayRequest> EmptyDays()
-        => Enum.GetValues<DayOfWeek>()
+        => Week
             .Select(day => new FacilityDayRequest { Day = day })
             .ToList();
 
     private static List<FacilityDayRequest> DaysFrom(ParkFacilityResponse facility)
-        => Enum.GetValues<DayOfWeek>()
+        => Week
             .Select(day =>
             {
                 FacilityDayResponse? row = facility.Days.Find(existing => existing.Day == day);
