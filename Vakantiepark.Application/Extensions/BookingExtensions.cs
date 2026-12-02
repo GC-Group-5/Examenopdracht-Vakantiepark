@@ -117,6 +117,10 @@ namespace Vakantiepark.Application.Extensions
                     IsMainBooker = guest.IsMainBooker,
                 })
                 .ToList();
+            response.AmountPaid = PaymentTotals.Paid(booking);
+            response.AmountOutstanding = PaymentTotals.Outstanding(booking);
+            response.AmountToRefund = PaymentTotals.ToRefund(booking);
+            response.SecurityDepositPaid = PaymentTotals.SecurityDepositPaid(booking);
 
             return response;
         }

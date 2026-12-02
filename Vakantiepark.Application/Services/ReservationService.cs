@@ -61,6 +61,12 @@ namespace Vakantiepark.Application.Services
             response.CancellationFee = booking.CancellationFee;
             response.KeysReturned = booking.KeysReturned;
             response.SecurityDepositReturned = booking.SecurityDepositReturned;
+            response.Payments = booking.Payments
+                .Where(payment => payment.DeletedAt is null)
+                .OrderByDescending(payment => payment.PaidOn)
+                .ThenByDescending(payment => payment.CreatedAt)
+                .Select(payment => payment.ToResponse())
+                .ToList();
             response.Changes = booking.Changes
                 .OrderByDescending(change => change.ChangedAt)
                 .Select(change => change.ToResponse())

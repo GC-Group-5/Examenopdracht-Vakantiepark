@@ -151,23 +151,6 @@ namespace Vakantiepark.Application.Services
             throw new ArgumentException(CreateBookingRequestValidation.NotAvailableMessage);
         }
 
-        public async Task ConfirmDepositAsync(string bookingNumber)
-        {
-            if (string.IsNullOrWhiteSpace(bookingNumber))
-                throw new ArgumentException("Vul een boekingsnummer in.");
-
-            Booking? booking = await BookingRepository.GetByBookingNumberAsync(bookingNumber.Trim().ToUpperInvariant());
-
-            if (booking is null)
-                throw new KeyNotFoundException(NotFoundMessage);
-
-            if (booking.Status != BookingState.AwaitingDeposit)
-                throw new ArgumentException("Deze boeking wacht niet op een aanbetaling.");
-
-            booking.Status = BookingState.Confirmed;
-            await BookingRepository.UpdateAsync(booking);
-        }
-
         // The link from the confirmation email works up to and including the departure date.
         public async Task<MyBookingResponse> GetMineByTokenAsync(string token)
         {

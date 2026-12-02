@@ -66,5 +66,6 @@ namespace Vakantiepark.Domain.Entities
         public User? CreatedBy { get; set; }
         public List<BookingGuest> Guests { get; set; } = [];
         public List<BookingChange> Changes { get; set; } = [];
+        public List<Payment> Payments { get; set; } = [];
     }
 }

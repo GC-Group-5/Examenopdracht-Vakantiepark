@@ -12,7 +12,6 @@ namespace Vakantiepark.Application.Interfaces
 
         // US-33: staffUserId is set when a staff member enters the booking for a guest on the phone.
         Task<BookingResponse> CreateAsync(CreateBookingRequest request, Guid? staffUserId = null);
-        Task ConfirmDepositAsync(string bookingNumber);
         Task<MyBookingResponse> GetMineByTokenAsync(string token);
         Task<MyBookingResponse> GetMineAsync(Guid bookingId);
 

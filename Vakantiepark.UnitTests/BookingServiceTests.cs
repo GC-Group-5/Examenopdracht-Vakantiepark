@@ -91,40 +91,6 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public async Task ConfirmDepositAsync_UsesBookingNumberAndConfirmsBooking()
-        {
-            Booking booking = TestData.CreateBooking(DateOnly.FromDateTime(DateTime.UtcNow), x => x.Status = BookingState.AwaitingDeposit);
-            _bookingRepository.Setup(x => x.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
-
-            await _sut.ConfirmDepositAsync($" {booking.BookingNumber.ToLowerInvariant()} ");
-
-            Assert.Equal(BookingState.Confirmed, booking.Status);
-            _bookingRepository.Verify(x => x.GetByBookingNumberAsync(booking.BookingNumber), Times.Once);
-            _bookingRepository.Verify(x => x.UpdateAsync(booking), Times.Once);
-        }
-
-        [Fact]
-        public async Task ConfirmDepositAsync_UnknownBookingNumber_ThrowsNotFound()
-        {
-            _bookingRepository.Setup(x => x.GetByBookingNumberAsync("UNKNOWN")).ReturnsAsync((Booking?)null);
-
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.ConfirmDepositAsync("UNKNOWN"));
-
-            _bookingRepository.Verify(x => x.UpdateAsync(It.IsAny<Booking>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task ConfirmDepositAsync_BookingAlreadyConfirmed_ThrowsAndDoesNotSave()
-        {
-            Booking booking = TestData.CreateBooking(DateOnly.FromDateTime(DateTime.UtcNow), x => x.Status = BookingState.Confirmed);
-            _bookingRepository.Setup(x => x.GetByBookingNumberAsync(booking.BookingNumber)).ReturnsAsync(booking);
-
-            await Assert.ThrowsAsync<ArgumentException>(() => _sut.ConfirmDepositAsync(booking.BookingNumber));
-
-            _bookingRepository.Verify(x => x.UpdateAsync(It.IsAny<Booking>()), Times.Never);
-        }
-
-        [Fact]
         public async Task CreateAsync_BookedMoreThanThirtyDaysAhead_AwaitsTheDepositUntilSevenDaysBeforeArrival()
         {
             CreateBookingRequest request = TestData.CreateNewBookingRequest(r =>
