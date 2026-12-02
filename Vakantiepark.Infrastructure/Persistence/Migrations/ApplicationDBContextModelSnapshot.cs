@@ -275,6 +275,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -390,6 +394,9 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.HasIndex("BookingNumber")
                         .IsUnique()
                         .HasDatabaseName("ix_bookings_booking_number");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_bookings_created_by_user_id");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_bookings_status");
@@ -1311,7 +1318,15 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_bookings_accommodations_accommodation_unit_id");
 
+                    b.HasOne("Vakantiepark.Domain.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bookings_users_created_by_user_id");
+
                     b.Navigation("AccommodationUnit");
+
+                    b.Navigation("CreatedBy");
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.BookingChange", b =>

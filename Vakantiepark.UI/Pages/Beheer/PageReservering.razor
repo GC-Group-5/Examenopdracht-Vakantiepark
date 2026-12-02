@@ -31,7 +31,7 @@
                             <span class="badge rounded-pill @BookingStatusBadge.CssClass(reservation.Status) fs-6">@reservation.Status</span>
                         </div>
 
-                        <BookingDetails Booking="reservation" BookedAt="reservation.CreatedAt" UnitCode="@reservation.UnitCode" ForStaff="true" />
+                        <BookingDetails Booking="reservation" BookedAt="reservation.CreatedAt" BookedByStaffName="@reservation.BookedByStaffName" UnitCode="@reservation.UnitCode" ForStaff="true" />
 
                         @if (reservation.CleaningStatus is not null)
                         {

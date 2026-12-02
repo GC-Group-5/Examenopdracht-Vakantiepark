@@ -172,6 +172,46 @@ namespace Vakantiepark.UnitTests
             _bookingRepository.Verify(x => x.TryAddAsync(It.Is<Booking>(booking => booking.NumberOfChildrenUnder12 == 2)), Times.Once);
         }
 
+        // US-33: a phone booking keeps the staff member who entered it.
+        [Fact]
+        public async Task CreateAsync_ByStaff_StoresTheStaffMember()
+        {
+            Guid staffUserId = Guid.NewGuid();
+
+            await _sut.CreateAsync(TestData.CreateNewBookingRequest(), staffUserId);
+
+            Assert.Equal(staffUserId, _savedBooking?.CreatedByUserId);
+        }
+
+        [Fact]
+        public async Task CreateAsync_Online_HasNoStaffMember()
+        {
+            await _sut.CreateAsync(TestData.CreateNewBookingRequest());
+
+            Assert.Null(_savedBooking?.CreatedByUserId);
+        }
+
+        // Staff use the same rules as the website, so a main booker under 18 is refused here too.
+        [Fact]
+        public async Task CreateAsync_ByStaffMainBookerUnder18_ThrowsArgumentException()
+        {
+            CreateBookingRequest request = TestData.CreateNewBookingRequest(r => r.BirthDate = r.ArrivalDate.AddYears(-17));
+
+            await Assert.ThrowsAsync<ArgumentException>(() => _sut.CreateAsync(request, Guid.NewGuid()));
+
+            _bookingRepository.Verify(x => x.TryAddAsync(It.IsAny<Booking>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateAsync_ByStaff_SendsTheConfirmationToTheGuest()
+        {
+            CreateBookingRequest request = TestData.CreateNewBookingRequest();
+
+            await _sut.CreateAsync(request, Guid.NewGuid());
+
+            _emailSender.Verify(x => x.SendAsync(request.Email, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
+
         // Reception fills in the age at check-in; until then the traveller pays tourist tax.
         [Fact]
         public async Task CreateAsync_TravellerWithoutBirthDate_CountsAs12OrOlder()
