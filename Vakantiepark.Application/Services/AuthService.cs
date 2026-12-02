@@ -5,6 +5,7 @@ using Vakantiepark.Application.Helpers;
 using Vakantiepark.Domain.Interfaces.Repositories;
 using Vakantiepark.Domain.Interfaces.Helpers;
 using Vakantiepark.Application.Interfaces;
+using Vakantiepark.Application.Validations.Users;
 using Vakantiepark.Shared.DTOs.Auth;
 using Vakantiepark.Domain.Entities;
 using Vakantiepark.Domain.Enums;
@@ -27,6 +28,7 @@ namespace Vakantiepark.Application.Services
         private const string InvalidGuestLogin = "Boeking niet gevonden. Controleer je boekingsnummer en e-mailadres.";
         private const string LockedOut = "Je hebt te vaak een verkeerd wachtwoord ingevuld. Probeer het over 15 minuten opnieuw.";
         private const string InactiveAccount = "Je account is niet actief. Neem contact op met een beheerder.";
+        public const string TemporaryPasswordExpired = "Je tijdelijke wachtwoord is verlopen. Vraag een beheerder om je een nieuw tijdelijk wachtwoord te sturen.";
         private const string StayEnded = "Je verblijf is afgelopen, daarom kun je niet meer inloggen.";
         private const string InvalidLoginCode = "De code is onjuist. Controleer de code in je e-mail.";
         private const string LoginCodeExpired = "De code is verlopen. Log opnieuw in om een nieuwe code te krijgen.";
@@ -54,28 +56,12 @@ namespace Vakantiepark.Application.Services
 
         public async Task<LoginResponse> LoginAsync(LoginRequest request)
         {
-            User user = await UserRepository.GetByEmailAsync(request.Email.Trim().ToLowerInvariant())
-                ?? throw new UnauthorizedAccessException(InvalidStaffLogin);
-
             DateTime now = TimeProvider.GetUtcNow().UtcDateTime;
-            if (user.LockoutEnd > now)
-                throw new UnauthorizedAccessException(LockedOut);
+            User user = await VerifyPasswordAsync(request.Email, request.Password, now);
 
-            if (!PasswordHasher.Verify(request.Password, user.PasswordHash))
-            {
-                bool lockedOut = await RegisterFailedAttemptAsync(user, now);
-                throw new UnauthorizedAccessException(lockedOut ? LockedOut : InvalidStaffLogin);
-            }
-
-            if (!user.IsActive)
-                throw new UnauthorizedAccessException(InactiveAccount);
-
-            if (user.FailedLoginAttempts > 0 || user.LockoutEnd is not null)
-            {
-                user.FailedLoginAttempts = 0;
-                user.LockoutEnd = null;
-                await UserRepository.UpdateAsync(user);
-            }
+            // US-29: the temporary password from the account email gives no token; the user first picks their own.
+            if (user.TemporaryPasswordExpiresAt is not null)
+                return new LoginResponse() { MustChangePassword = true };
 
             if (!RequiresLoginCode(user) || await IsTrustedDeviceAsync(user, request.DeviceToken, now))
                 return new LoginResponse() { Token = TokenService.CreateStaffToken(user) };
@@ -131,6 +117,17 @@ namespace Vakantiepark.Application.Services
             return TokenService.CreateGuestToken(booking);
         }
 
+        // US-29: checked like a login, so a wrong temporary password also counts towards the lockout.
+        public async Task ChangeTemporaryPasswordAsync(ChangeTemporaryPasswordRequest request)
+        {
+            User user = await VerifyPasswordAsync(request.Email, request.TemporaryPassword, TimeProvider.GetUtcNow().UtcDateTime);
+            request.Validate(user);
+
+            user.PasswordHash = PasswordHasher.Hash(request.NewPassword);
+            user.TemporaryPasswordExpiresAt = null;
+            await UserRepository.UpdateAsync(user);
+        }
+
         public async Task<bool> IsActiveUserAsync(Guid userId)
         {
             User? user = await UserRepository.GetByIdAsync(userId);
@@ -141,6 +138,37 @@ namespace Vakantiepark.Application.Services
         {
             Booking? booking = await BookingRepository.GetByIdAsync(bookingId);
             return booking is not null && booking.DepartureDate >= TimeProvider.GetToday();
+        }
+
+        // What every password login shares: lockout, the password itself, a blocked account and an expired temporary password.
+        private async Task<User> VerifyPasswordAsync(string email, string password, DateTime now)
+        {
+            User user = await UserRepository.GetByEmailAsync(email.Trim().ToLowerInvariant())
+                ?? throw new UnauthorizedAccessException(InvalidStaffLogin);
+
+            if (user.LockoutEnd > now)
+                throw new UnauthorizedAccessException(LockedOut);
+
+            if (!PasswordHasher.Verify(password, user.PasswordHash))
+            {
+                bool lockedOut = await RegisterFailedAttemptAsync(user, now);
+                throw new UnauthorizedAccessException(lockedOut ? LockedOut : InvalidStaffLogin);
+            }
+
+            if (!user.IsActive)
+                throw new UnauthorizedAccessException(InactiveAccount);
+
+            if (user.TemporaryPasswordExpiresAt <= now)
+                throw new UnauthorizedAccessException(TemporaryPasswordExpired);
+
+            if (user.FailedLoginAttempts > 0 || user.LockoutEnd is not null)
+            {
+                user.FailedLoginAttempts = 0;
+                user.LockoutEnd = null;
+                await UserRepository.UpdateAsync(user);
+            }
+
+            return user;
         }
 
         private async Task<bool> RegisterFailedAttemptAsync(User user, DateTime now)

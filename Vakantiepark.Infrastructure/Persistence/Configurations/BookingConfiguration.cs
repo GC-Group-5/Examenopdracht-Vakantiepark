@@ -37,6 +37,12 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
                 .HasForeignKey(x => x.AccommodationUnitId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // A staff account is never deleted while bookings it entered refer to it.
+            builder.HasOne(x => x.CreatedBy)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasMany(x => x.Guests)
                 .WithOne(x => x.Booking)
                 .HasForeignKey(x => x.BookingId)

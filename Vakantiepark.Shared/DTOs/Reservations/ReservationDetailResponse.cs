@@ -9,6 +9,9 @@ namespace Vakantiepark.Shared.DTOs.Reservations
         public string UnitCode { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
 
+        // US-33: the staff member who entered a phone booking; empty for a booking made online.
+        public string? BookedByStaffName { get; set; }
+
         // US-49: filled once the guest is checked out.
         public bool KeysReturned { get; set; }
         public decimal? SecurityDepositReturned { get; set; }
@@ -17,6 +20,13 @@ namespace Vakantiepark.Shared.DTOs.Reservations
         public string? CleaningStatus { get; set; }
         public string? CleanedBy { get; set; }
         public DateTime? CleanedAt { get; set; }
+
+        // US-48: what still has to happen before check-in; empty when everything is ready.
+        public bool CanCheckIn { get; set; }
+        public List<string> CheckInOpenPoints { get; set; } = [];
+
+        // The remainder can only be paid once every person's name and birth date is known.
+        public bool TravellerDetailsComplete { get; set; }
 
         // US-47: newest first.
         public List<PaymentResponse> Payments { get; set; } = [];

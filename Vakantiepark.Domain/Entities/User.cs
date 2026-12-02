@@ -12,6 +12,9 @@ namespace Vakantiepark.Domain.Entities
         public UserRole Role { get; set; }
         public bool IsActive { get; set; } = true;
 
+        // US-29: set while the password is the temporary one from the account email; null once the user chose their own.
+        public DateTime? TemporaryPasswordExpiresAt { get; set; }
+
         public int FailedLoginAttempts { get; set; }
         public DateTime? LockoutEnd { get; set; }
 

@@ -46,6 +46,7 @@ namespace Vakantiepark.Infrastructure
             services.AddScoped<ITrustedDeviceRepository, TrustedDeviceRepository>();
             services.AddScoped<ICleaningRepository, CleaningRepository>();
             services.AddScoped<ISwimSlotRepository, SwimSlotRepository>();
+            services.AddScoped<ISwimReservationRepository, SwimReservationRepository>();
 
             return services;
         }

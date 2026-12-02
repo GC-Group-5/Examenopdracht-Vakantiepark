@@ -14,6 +14,7 @@ namespace Vakantiepark.Application.Validations.Payments
         public const string DateMessage = "Vul de datum van de betaling in.";
         public const string FutureDateMessage = "De datum van de betaling kan niet in de toekomst liggen.";
         public const string DepositAlreadyPaidMessage = "De aanbetaling is al binnen. Leg de betaling vast als restbedrag.";
+        public const string TravellersIncompleteMessage = "Vul eerst de namen en geboortedata van alle reisgenoten in. Daarna is de prijs definitief en kan het restbedrag worden betaald.";
 
         private static readonly CultureInfo Dutch = new CultureInfo("nl-NL");
 
@@ -44,6 +45,9 @@ namespace Vakantiepark.Application.Validations.Payments
 
             if (kind == PaymentKind.Deposit && booking.Status != BookingState.AwaitingDeposit)
                 throw new ArgumentException(DepositAlreadyPaidMessage);
+
+            if (kind == PaymentKind.Remainder && !CheckInPolicy.HasAllTravellerDetails(booking))
+                throw new ArgumentException(TravellersIncompleteMessage);
 
             if (kind == PaymentKind.SecurityDeposit)
             {

@@ -21,5 +21,12 @@ namespace Vakantiepark.UI.Application.Interfaces
         Task<ApiResponse<ReservationDetailResponse>> CheckOutAsync(Guid id, StaffCheckOutRequest request);
 
         Task<ApiResponse<ReservationDetailResponse>> RecordPaymentAsync(Guid id, RecordPaymentRequest request);
+
+        Task<ApiResponse<ReservationDetailResponse>> CheckInAsync(Guid id, StaffCheckInRequest request);
+
+        Task<ApiResponse<ReservationDetailResponse>> UpdateTravellersAsync(Guid id, StaffTravellersRequest request);
+
+        // US-33: staff book for a guest on the phone; the same rules as online.
+        Task<ApiResponse<BookingResponse>> CreatePhoneBookingAsync(CreateBookingRequest request);
     }
 }

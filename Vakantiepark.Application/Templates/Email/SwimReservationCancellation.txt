@@ -1,0 +1,13 @@
+Vakantiepark D'r op Uut
+
+Je zwemmoment is geannuleerd, {{Name}}
+
+GEANNULEERD ZWEMMOMENT
+Datum:    {{Date}}
+Tijd:     {{StartTime}} – {{EndTime}}
+Personen: {{NumberOfPeople}}
+
+Het zwembad heeft dit moment geannuleerd, bijvoorbeeld door onderhoud of drukte. Kies een ander moment in de app:
+{{SwimUrl}}
+
+Sorry voor het ongemak, en tot in het zwembad!

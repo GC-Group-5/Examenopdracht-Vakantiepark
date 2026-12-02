@@ -28,9 +28,11 @@ namespace Vakantiepark.Application
             services.AddScoped<IMaintenancePeriodService, MaintenancePeriodService>();
             services.AddScoped<IReservationService, ReservationService>();
             services.AddScoped<ICheckOutService, CheckOutService>();
+            services.AddScoped<ICheckInService, CheckInService>();
             services.AddScoped<IParkFacilityService, ParkFacilityService>();
             services.AddScoped<IOccupancyService, OccupancyService>();
             services.AddScoped<IParkSettingsService, ParkSettingsService>();
+            services.AddScoped<IUserService, UserService>();
             services.AddScoped<ICleaningService, CleaningService>();
             services.AddScoped<ISwimSlotService, SwimSlotService>();
             services.AddScoped<IPaymentService, PaymentService>();

@@ -71,6 +71,22 @@ namespace Vakantiepark.Infrastructure.Repositories
             await Context.SaveChangesAsync();
         }
 
+        public async Task CheckInAsync(Booking booking)
+        {
+            booking.UpdatedAt = DateTime.UtcNow;
+            await Context.SaveChangesAsync();
+        }
+
+        public async Task<Booking?> GetPreviousDepartureAsync(Guid unitId, DateOnly arrivalDate, Guid excludedBookingId)
+            => await Set
+                .AsNoTracking()
+                .Where(x => x.DeletedAt == null
+                    && x.AccommodationUnitId == unitId
+                    && x.Id != excludedBookingId
+                    && x.DepartureDate <= arrivalDate)
+                .OrderByDescending(x => x.DepartureDate)
+                .FirstOrDefaultAsync();
+
         public async Task AddPaymentAsync(Booking booking, Payment payment)
         {
             DateTime now = DateTime.UtcNow;
@@ -194,6 +210,7 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Type)
                 .Include(x => x.AccommodationUnit).ThenInclude(x => x.Zone)
                 .Include(x => x.Changes).ThenInclude(x => x.User)
-                .Include(x => x.Payments).ThenInclude(x => x.User);
+                .Include(x => x.Payments).ThenInclude(x => x.User)
+                .Include(x => x.CreatedBy);
     }
 }

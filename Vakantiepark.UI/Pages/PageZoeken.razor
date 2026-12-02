@@ -12,6 +12,10 @@
         <p class="page-intro mt-3 mb-0">
             Vul je periode, gezelschap en eventueel een voorkeurszone in. Je ziet meteen welke verblijven vrij zijn en wat het hele verblijf kost.
         </p>
+        @if (PhoneBooking)
+        {
+            <div class="alert alert-info mt-3 mb-0" role="status">Je zoekt voor een gast aan de telefoon. Na het boeken krijgt de gast dezelfde bevestigingsmail als bij een online boeking.</div>
+        }
     </div>
 </section>
 
@@ -179,6 +183,18 @@
     [SupplyParameterFromQuery(Name = "soort")]
     public string? CategoryFromQuery { get; set; }
 
+    // US-33: a staff member searches for a guest on the phone; the flag travels on to the booking page.
+    [SupplyParameterFromQuery(Name = "telefonisch")]
+    public bool PhoneBookingRequested { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    private bool isStaff;
+
+    // Only staff get the phone mode; anyone else with the flag in the address simply searches as a guest.
+    private bool PhoneBooking => PhoneBookingRequested && isStaff;
+
     private string SelectedZoneId = "";
     private int NumberOfGuests = 2;
     private int NumberOfPets = 0;
@@ -213,6 +229,9 @@
 
     protected override async Task OnInitializedAsync()
     {
+        AuthenticationState state = await AuthenticationState;
+        isStaff = state.User.IsInRole(Roles.Medewerker) || state.User.IsInRole(Roles.Beheerder);
+
         ApiResponse<List<AccommodationResponse>> accommodations = await SearchService.GetAccommodationsAsync();
         ApiResponse<List<ZoneOptionResponse>> zones = await SearchService.GetZoneOptionsAsync();
 
@@ -328,7 +347,7 @@
     }
 
     // Everything the guest searched on travels to the booking page (US-36).
-    private static string BookingUrl(string slug, SearchCriteria criteria)
+    private string BookingUrl(string slug, SearchCriteria criteria)
         => new QueryString()
             .Add("type", slug)
             .Add("aankomst", criteria.ArrivalDate)
@@ -337,6 +356,7 @@
             .Add("huisdieren", criteria.NumberOfPets)
             .Add("rolstoel", criteria.WheelchairAccessible)
             .Add("zone", criteria.ZoneName)
+            .Add("telefonisch", PhoneBooking)
             .ToUrl("/zoek-en-boek");
 
     private static string NightsLabel(SearchCriteria criteria)
