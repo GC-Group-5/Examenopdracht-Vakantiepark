@@ -17,16 +17,10 @@ namespace Vakantiepark.UI.Application.Services
         public async Task<ApiResponse<List<DateOnly>>> GetDaysAsync()
             => await HttpService.GetAsync<List<DateOnly>>("/SwimSlot/Days");
 
-        public async Task<ApiResponse<List<SwimSlotResponse>>> GetByDateAsync(DateOnly date)
-            => await HttpService.GetAsync<List<SwimSlotResponse>>($"/SwimSlot?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        public async Task<ApiResponse<SwimDayResponse>> GetByDateAsync(DateOnly date)
+            => await HttpService.GetAsync<SwimDayResponse>($"/SwimSlot?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
 
-        public async Task<ApiResponse<List<SwimManagementSlotResponse>>> GetManagementByDateAsync(DateOnly date)
-            => await HttpService.GetAsync<List<SwimManagementSlotResponse>>($"/SwimManagement?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
-
-        public async Task<ApiResponse<SwimManagementSlotResponse>> UpdateCapacityAsync(Guid slotId, ChangeSwimSlotCapacityRequest request)
-            => await HttpService.PutAsync<SwimManagementSlotResponse, ChangeSwimSlotCapacityRequest>($"/SwimManagement/{slotId}/Capacity", request);
-
-        public async Task<ApiResponse<object>> CancelReservationAsync(Guid reservationId)
-            => await HttpService.DeleteAsync<object>($"/SwimManagement/{reservationId}/Reservation");
+        public async Task<ApiResponse<SwimDayResponse>> ReserveAsync(Guid swimSlotId, CreateSwimReservationRequest request)
+            => await HttpService.PostAsync<SwimDayResponse, CreateSwimReservationRequest>($"/SwimSlot/{swimSlotId}/Reservations", request);
     }
 }

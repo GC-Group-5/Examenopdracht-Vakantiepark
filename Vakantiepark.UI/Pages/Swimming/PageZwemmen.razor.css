@@ -75,3 +75,8 @@
     color: var(--du-muted);
     font-size: .9rem;
 }
+
+/* US-23: room for a two-digit number of people next to the button. */
+.swim-people {
+    width: 6rem;
+}
