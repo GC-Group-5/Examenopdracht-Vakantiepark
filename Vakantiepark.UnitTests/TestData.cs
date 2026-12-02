@@ -154,6 +154,7 @@ namespace Vakantiepark.UnitTests
                 PoolClosesAt = new TimeOnly(21, 0),
                 SwimSlotMinutes = 90,
                 SwimSlotDefaultCapacity = 80,
+                SwimCancellationMinutesBeforeStart = 60,
             };
 
             configure?.Invoke(settings);

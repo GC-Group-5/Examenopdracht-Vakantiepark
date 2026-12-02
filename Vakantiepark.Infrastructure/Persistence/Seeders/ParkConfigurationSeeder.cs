@@ -95,6 +95,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             PoolClosesAt = new TimeOnly(21, 0),
             SwimSlotMinutes = 90,
             SwimSlotDefaultCapacity = 80,
+            SwimCancellationMinutesBeforeStart = 60,
             CreatedAt = now,
         };
 

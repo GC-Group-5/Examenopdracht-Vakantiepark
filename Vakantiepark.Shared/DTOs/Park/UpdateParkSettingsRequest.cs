@@ -67,5 +67,10 @@ namespace Vakantiepark.Shared.DTOs.Park
         [Phone(ErrorMessage = "Vul een geldig telefoonnummer in.")]
         [StringLength(20, ErrorMessage = "Het storingsnummer mag maximaal 20 tekens zijn.")]
         public string FaultPhoneNumber { get; set; } = string.Empty;
+
+        // US-24: until how long before the start a guest may still cancel or move a swim reservation.
+        [Required(ErrorMessage = "Vul in tot hoeveel minuten voor aanvang een zwemmoment geannuleerd kan worden.")]
+        [Range(0, 1440, ErrorMessage = "Vul een aantal minuten tussen 0 en 1440 (een dag) in.")]
+        public int? SwimCancellationMinutesBeforeStart { get; set; }
     }
 }

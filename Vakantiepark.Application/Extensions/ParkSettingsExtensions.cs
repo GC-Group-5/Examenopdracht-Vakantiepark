@@ -24,6 +24,7 @@ namespace Vakantiepark.Application.Extensions
             BankAccountNumber = settings.BankAccountNumber,
             BankAccountName = settings.BankAccountName,
             FaultPhoneNumber = settings.FaultPhoneNumber,
+            SwimCancellationMinutesBeforeStart = settings.SwimCancellationMinutesBeforeStart,
         };
 
         // Called after model validation, so every required value is filled in.
@@ -45,6 +46,7 @@ namespace Vakantiepark.Application.Extensions
             settings.BankAccountNumber = request.BankAccountNumber.Trim();
             settings.BankAccountName = request.BankAccountName.Trim();
             settings.FaultPhoneNumber = request.FaultPhoneNumber.Trim();
+            settings.SwimCancellationMinutesBeforeStart = request.SwimCancellationMinutesBeforeStart!.Value;
         }
 
         public static TimeOnly GetArrivalTime(this ParkSettings settings, AccommodationCategory category)

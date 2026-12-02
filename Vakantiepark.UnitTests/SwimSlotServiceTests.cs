@@ -35,6 +35,8 @@ namespace Vakantiepark.UnitTests
             _swimReservationRepository.Setup(repository => repository.GetReservedPlacesBySlotAsync(It.IsAny<List<Guid>>())).ReturnsAsync(new Dictionary<Guid, int>());
             _swimReservationRepository.Setup(repository => repository.TryReserveAsync(It.IsAny<SwimReservation>(), It.IsAny<int>())).ReturnsAsync(SwimReservationResult.Reserved);
 
+            _swimReservationRepository.Setup(repository => repository.GetByBookingWithSlotAsync(It.IsAny<Guid>())).ReturnsAsync([]);
+
             _swimReservationRepository.Setup(repository => repository.GetBySlotIdsWithBookingAsync(It.IsAny<List<Guid>>())).ReturnsAsync([]);
 
             _sut = new SwimSlotService(
@@ -474,6 +476,183 @@ namespace Vakantiepark.UnitTests
             _swimReservationRepository.Verify(repository => repository.CancelAsync(It.IsAny<SwimReservation>()), Times.Never);
         }
 
+        // US-24: the reservation of the booking from SetBooking; FindOwnReservationAsync finds it.
+        private SwimReservation OwnReservation(Booking booking, SwimSlot slot, int numberOfPeople = 2)
+        {
+            SwimReservation reservation = new SwimReservation { Id = Guid.NewGuid(), SwimSlotId = slot.Id, SwimSlot = slot, BookingId = booking.Id, NumberOfPeople = numberOfPeople };
+            _swimReservationRepository.Setup(repository => repository.GetByIdWithDetailsAsync(reservation.Id)).ReturnsAsync(reservation);
+            return reservation;
+        }
+
+        [Fact]
+        public async Task GetMyReservationsAsync_SplitsUpcomingAndPast_AndShowsTheCancelTerm()
+        {
+            Booking booking = SetBooking();
+            SwimSlot past = StoreSlot(Today, new TimeOnly(9, 0));
+            SwimSlot soon = StoreSlot(Today, new TimeOnly(11, 30));
+            SwimSlot later = StoreSlot(Today.AddDays(1), new TimeOnly(13, 30));
+
+            _swimReservationRepository.Setup(repository => repository.GetByBookingWithSlotAsync(booking.Id))
+                .ReturnsAsync([OwnReservation(booking, past), OwnReservation(booking, soon), OwnReservation(booking, later)]);
+
+            MySwimReservationsResponse result = await _sut.GetMyReservationsAsync(booking.Id);
+
+            Assert.Single(result.Past);
+            Assert.Equal(2, result.Upcoming.Count);
+            Assert.False(result.Upcoming[0].CanCancel);
+            Assert.True(result.Upcoming[1].CanCancel);
+        }
+
+        [Fact]
+        public async Task CancelMyReservationAsync_ExactlyAtTheTerm_Cancels()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = StoreSlot(Today, new TimeOnly(12, 0));
+            SwimReservation reservation = OwnReservation(booking, slot);
+
+            MySwimReservationsResponse result = await _sut.CancelMyReservationAsync(booking.Id, reservation.Id);
+
+            _swimReservationRepository.Verify(repository => repository.CancelAsync(reservation), Times.Once);
+            Assert.Empty(result.Upcoming);
+            Assert.Empty(result.Past);
+        }
+
+        [Fact]
+        public async Task CancelMyReservationAsync_AlreadyStarted_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = StoreSlot(Today, new TimeOnly(10, 30));
+            SwimReservation reservation = OwnReservation(booking, slot);
+
+            await Assert.ThrowsAsync<ArgumentException>(() => _sut.CancelMyReservationAsync(booking.Id, reservation.Id));
+            _swimReservationRepository.Verify(repository => repository.CancelAsync(It.IsAny<SwimReservation>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_TargetHasRoom_MovesAndReturnsTheDayAgain()
+        {
+            Booking booking = SetBooking();
+            SwimSlot old = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation reservation = OwnReservation(booking, old);
+            SwimSlot target = StoreSlot(Today.AddDays(1), new TimeOnly(10, 0));
+
+            SwimReservation moved = new SwimReservation { Id = reservation.Id, SwimSlotId = target.Id, SwimSlot = target, BookingId = booking.Id, NumberOfPeople = reservation.NumberOfPeople };
+            _swimReservationRepository.Setup(repository => repository.TryMoveAsync(reservation, target.Id, booking.NumberOfGuests)).ReturnsAsync(SwimReservationResult.Moved);
+            _swimReservationRepository.Setup(repository => repository.GetByBookingWithSlotAsync(booking.Id)).ReturnsAsync([moved]);
+
+            MySwimReservationsResponse result = await _sut.MoveMyReservationAsync(booking.Id, reservation.Id, new MoveSwimReservationRequest { TargetSwimSlotId = target.Id });
+
+            Assert.Single(result.Upcoming);
+            Assert.Equal(target.Date, result.Upcoming[0].Date);
+            Assert.Equal(new TimeOnly(10, 0), result.Upcoming[0].StartTime);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_TargetFull_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot old = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation reservation = OwnReservation(booking, old);
+            SwimSlot target = StoreSlot(Today.AddDays(1), new TimeOnly(10, 0));
+
+            _swimReservationRepository.Setup(repository => repository.TryMoveAsync(It.IsAny<SwimReservation>(), It.IsAny<Guid>(), It.IsAny<int>())).ReturnsAsync(SwimReservationResult.SlotFull);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.MoveMyReservationAsync(booking.Id, reservation.Id, new MoveSwimReservationRequest { TargetSwimSlotId = target.Id }));
+
+            Assert.Contains("Er is niet genoeg plek meer", exception.Message);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_DailyLimitReached_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot old = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation reservation = OwnReservation(booking, old, booking.NumberOfGuests);
+            SwimSlot target = StoreSlot(Today.AddDays(1), new TimeOnly(10, 0));
+
+            _swimReservationRepository.Setup(repository => repository.TryMoveAsync(It.IsAny<SwimReservation>(), It.IsAny<Guid>(), It.IsAny<int>())).ReturnsAsync(SwimReservationResult.DailyLimitReached);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.MoveMyReservationAsync(booking.Id, reservation.Id, new MoveSwimReservationRequest { TargetSwimSlotId = target.Id }));
+
+            Assert.Contains($"Per dag kun je in totaal {booking.NumberOfGuests} plekken", exception.Message);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_TargetOutsideTheStay_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot old = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation reservation = OwnReservation(booking, old);
+            SwimSlot target = StoreSlot(booking.DepartureDate.AddDays(1), new TimeOnly(10, 0));
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.MoveMyReservationAsync(booking.Id, reservation.Id, new MoveSwimReservationRequest { TargetSwimSlotId = target.Id }));
+
+            Assert.Contains("valt niet binnen je verblijf", exception.Message);
+            _swimReservationRepository.Verify(repository => repository.TryMoveAsync(It.IsAny<SwimReservation>(), It.IsAny<Guid>(), It.IsAny<int>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_InsideTheTerm_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot old = StoreSlot(Today, new TimeOnly(11, 30));
+            SwimReservation reservation = OwnReservation(booking, old);
+            SwimSlot target = StoreSlot(Today.AddDays(1), new TimeOnly(10, 0));
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.MoveMyReservationAsync(booking.Id, reservation.Id, new MoveSwimReservationRequest { TargetSwimSlotId = target.Id }));
+
+            Assert.Contains("tot 60 minuten voor aanvang verplaatsen", exception.Message);
+            _swimReservationRepository.Verify(repository => repository.TryMoveAsync(It.IsAny<SwimReservation>(), It.IsAny<Guid>(), It.IsAny<int>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_SameSlotAsNow_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot old = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation reservation = OwnReservation(booking, old);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.MoveMyReservationAsync(booking.Id, reservation.Id, new MoveSwimReservationRequest { TargetSwimSlotId = old.Id }));
+
+            Assert.Contains("ander moment dan je huidige", exception.Message);
+            _swimReservationRepository.Verify(repository => repository.TryMoveAsync(It.IsAny<SwimReservation>(), It.IsAny<Guid>(), It.IsAny<int>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task MoveMyReservationAsync_SomeoneElsesReservation_IsNotFound()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation foreign = OwnReservation(SetBooking(), slot);
+            SwimSlot target = StoreSlot(Today.AddDays(1), new TimeOnly(10, 0));
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.MoveMyReservationAsync(booking.Id, foreign.Id, new MoveSwimReservationRequest { TargetSwimSlotId = target.Id }));
+            _swimReservationRepository.Verify(repository => repository.TryMoveAsync(It.IsAny<SwimReservation>(), It.IsAny<Guid>(), It.IsAny<int>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CancelMyReservationAsync_InsideTheTerm_IsRefused()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = StoreSlot(Today, new TimeOnly(11, 30));
+            SwimReservation reservation = OwnReservation(booking, slot);
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.CancelMyReservationAsync(booking.Id, reservation.Id));
+
+            Assert.Contains("Je kunt een zwemmoment tot 60 minuten voor aanvang annuleren", exception.Message);
+            _swimReservationRepository.Verify(repository => repository.CancelAsync(It.IsAny<SwimReservation>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CancelMyReservationAsync_SomeoneElsesReservation_IsNotFoundAndNothingIsCancelled()
+        {
+            Booking booking = SetBooking();
+            SwimSlot slot = StoreSlot(Today, new TimeOnly(13, 30));
+            SwimReservation foreign = OwnReservation(SetBooking(), slot);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.CancelMyReservationAsync(booking.Id, foreign.Id));
+            _swimReservationRepository.Verify(repository => repository.CancelAsync(It.IsAny<SwimReservation>()), Times.Never);
+        }
         private static SwimReservation Reservation(SwimSlot slot, string guestName, int numberOfPeople)
         {
             Booking booking = TestData.CreateBooking(Today, x => x.Name = guestName);

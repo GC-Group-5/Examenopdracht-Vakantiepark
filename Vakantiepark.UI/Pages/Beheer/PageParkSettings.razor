@@ -191,6 +191,21 @@
                             </div>
                         </fieldset>
                     </div>
+                    <div class="col-12">
+                        <fieldset class="p-4 border rounded-4 bg-white">
+                            <legend class="h5 float-none">Zwembad</legend>
+                            <div class="row g-3">
+                                <div class="col-md-6 col-xl-3">
+                                    <label class="form-label" for="swim-cancellation">Zwemmoment annuleren of verplaatsen tot</label>
+                                    <div class="input-group">
+                                        <InputNumber id="swim-cancellation" class="form-control" @bind-Value="settings.Rules.SwimCancellationMinutesBeforeStart" />
+                                        <span class="input-group-text">minuten voor aanvang</span>
+                                    </div>
+                                    <ValidationMessage For="() => settings.Rules.SwimCancellationMinutesBeforeStart" />
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
                 </div>
                 <button type="submit" class="btn btn-du mt-4" disabled="@isBusy">Parkregels opslaan</button>
             </EditForm>
