@@ -42,6 +42,9 @@ namespace Vakantiepark.UI.Application.Services
             return response;
         }
 
+        public async Task<ApiResponse<object>> ChangeTemporaryPasswordAsync(ChangeTemporaryPasswordRequest request)
+            => await HttpService.PostAsync<object, ChangeTemporaryPasswordRequest>("/Auth/ChangePassword", request);
+
         public async Task LogoutAsync()
             => await AuthenticationStateProvider.SignOutAsync();
 

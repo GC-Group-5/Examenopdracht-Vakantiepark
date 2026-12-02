@@ -20,7 +20,37 @@
 
             <div class="col-md-8 col-lg-5 col-xl-4 offset-xl-1">
                 <div class="login-card">
-                    @if (!awaitingCode)
+                    @if (changeRequest is not null)
+                    {
+                        <div class="eyebrow">Eerste keer inloggen</div>
+                        <h1 class="login-title">Kies een eigen wachtwoord</h1>
+                        <p class="text-muted-du mb-4">Je logde in met het tijdelijke wachtwoord uit de e-mail. Kies nu een eigen wachtwoord van minimaal @ChangeTemporaryPasswordRequest.MinimumPasswordLength tekens.</p>
+
+                        @if (errorMessage is not null)
+                        {
+                            <div class="alert alert-danger" role="alert">@errorMessage</div>
+                        }
+
+                        <EditForm Model="changeRequest" OnValidSubmit="ChangePasswordAsync">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="new-password">Nieuw wachtwoord</label>
+                                <InputText id="new-password" type="password" class="form-control" @bind-Value="changeRequest.NewPassword" autocomplete="new-password" />
+                                <ValidationMessage For="() => changeRequest.NewPassword" />
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label fw-semibold" for="repeat-password">Herhaal het nieuwe wachtwoord</label>
+                                <InputText id="repeat-password" type="password" class="form-control" @bind-Value="changeRequest.RepeatNewPassword" autocomplete="new-password" />
+                                <ValidationMessage For="() => changeRequest.RepeatNewPassword" />
+                            </div>
+
+                            <button type="submit" class="btn btn-du w-100" disabled="@isBusy">
+                                @(isBusy ? "Bezig met opslaan…" : "Wachtwoord opslaan")
+                            </button>
+                        </EditForm>
+                    }
+                    else if (!awaitingCode)
                     {
                         <div class="eyebrow">Beheeromgeving</div>
                         <h1 class="login-title">Welkom terug</h1>
@@ -128,6 +158,9 @@
 
     private readonly LoginRequest request = new LoginRequest();
     private VerifyLoginCodeRequest codeRequest = new VerifyLoginCodeRequest();
+
+    // US-29: set after a login with the temporary password; the page then asks for an own password first.
+    private ChangeTemporaryPasswordRequest? changeRequest;
     private string? errorMessage;
     private bool isBusy;
     private bool awaitingCode;
@@ -138,6 +171,7 @@
     {
         isBusy = true;
         errorMessage = null;
+        string password = request.Password;
 
         ApiResponse<LoginResponse> response = await AuthService.LoginAsync(request, rememberMe);
 
@@ -147,6 +181,12 @@
         if (!response.Succeeded || response.Value is null)
         {
             errorMessage = response.Message ?? FailedMessage;
+            return;
+        }
+
+        if (response.Value.MustChangePassword)
+        {
+            changeRequest = new ChangeTemporaryPasswordRequest() { Email = request.Email, TemporaryPassword = password };
             return;
         }
 
@@ -176,6 +216,26 @@
         }
 
         Finish(response.Value);
+    }
+
+    // After saving, log in with the new password right away; staff then get the usual login code.
+    private async Task ChangePasswordAsync()
+    {
+        isBusy = true;
+        errorMessage = null;
+
+        ApiResponse<object> response = await AuthService.ChangeTemporaryPasswordAsync(changeRequest!);
+
+        isBusy = false;
+        if (!response.Succeeded)
+        {
+            errorMessage = response.Message ?? FailedMessage;
+            return;
+        }
+
+        request.Password = changeRequest!.NewPassword;
+        changeRequest = null;
+        await LoginAsync();
     }
 
     private void TogglePassword()

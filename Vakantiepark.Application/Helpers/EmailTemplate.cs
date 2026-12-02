@@ -9,6 +9,8 @@ namespace Vakantiepark.Application.Helpers
         public const string BookingCancellation = "BookingCancellation";
         public const string BookingChange = "BookingChange";
         public const string LoginCode = "LoginCode";
+        public const string AccountCreated = "AccountCreated";
+        public const string PasswordReset = "PasswordReset";
         public const string SwimReservationCancellation = "SwimReservationCancellation";
 
         private const string ResourcePrefix = "Vakantiepark.Application.Templates.Email.";

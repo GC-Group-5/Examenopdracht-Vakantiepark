@@ -14,7 +14,12 @@ namespace Vakantiepark.UnitTests
         private static readonly string[] EndpointsForEveryLoggedInUser = [$"{nameof(AuthController)}.{nameof(AuthController.GetCurrentUser)}"];
 
         // US-32: the cleaning overview is the only part of the API that is meant for cleaners.
-        private static readonly string[] EndpointsForCleaners = [nameof(CleaningController)];
+        private static readonly string[] EndpointsForCleaners =
+        [
+            nameof(CleaningController),
+            $"{nameof(CleaningController)}.{nameof(CleaningController.StartAsync)}",
+            $"{nameof(CleaningController)}.{nameof(CleaningController.FinishAsync)}",
+        ];
 
         private static List<(string Endpoint, AuthorizeAttribute Attribute)> AuthorizeAttributes()
         {
@@ -81,11 +86,22 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(Roles.Staff, attribute?.Roles);
         }
 
-        // US-32: no other role may see or change the cleaning, not even staff.
+        // US-32 and PR #127: the cleaner and the beheerder see the cleaning; a medewerker does not.
         [Fact]
-        public void Cleaning_OnlyForSchoonmaker()
+        public void Cleaning_ForBeheerderAndSchoonmaker()
         {
             AuthorizeAttribute? attribute = typeof(CleaningController).GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.CleanerPageAccess, attribute?.Roles);
+        }
+
+        // The beheerder may look along, but only a cleaner starts or finishes a cleaning.
+        [Theory]
+        [InlineData(nameof(CleaningController.StartAsync))]
+        [InlineData(nameof(CleaningController.FinishAsync))]
+        public void CleaningStartAndFinish_OnlyForSchoonmaker(string action)
+        {
+            AuthorizeAttribute? attribute = typeof(CleaningController).GetMethod(action)?.GetCustomAttribute<AuthorizeAttribute>();
 
             Assert.Equal(Roles.Schoonmaker, attribute?.Roles);
         }
@@ -95,6 +111,15 @@ namespace Vakantiepark.UnitTests
         public void ParkSettings_OnlyForBeheerder()
         {
             AuthorizeAttribute? attribute = typeof(ParkSettingsController).GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.Beheerder, attribute?.Roles);
+        }
+
+        // US-29: only the beheerder creates and blocks staff accounts.
+        [Fact]
+        public void Users_OnlyForBeheerder()
+        {
+            AuthorizeAttribute? attribute = typeof(UserController).GetCustomAttribute<AuthorizeAttribute>();
 
             Assert.Equal(Roles.Beheerder, attribute?.Roles);
         }
