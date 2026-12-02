@@ -12,6 +12,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
             builder.Property(facility => facility.Category).HasConversion<string>().HasMaxLength(20);
             builder.Property(facility => facility.Location).HasMaxLength(80).IsRequired();
             builder.Property(facility => facility.PhotoUrl).HasMaxLength(200).IsRequired();
+            builder.Property(facility => facility.ExtraRule).HasMaxLength(200);
         }
     }
 }

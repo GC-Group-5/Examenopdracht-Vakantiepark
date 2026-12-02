@@ -7,5 +7,8 @@ namespace Vakantiepark.UI.Application.Interfaces
     public interface IParkFacilityService
     {
         Task<ApiResponse<List<ParkFacilityResponse>>> GetAllAsync();
+        Task<ApiResponse<ParkFacilityResponse>> CreateAsync(ParkFacilityUpsertRequest request);
+        Task<ApiResponse<ParkFacilityResponse>> UpdateAsync(Guid id, ParkFacilityUpsertRequest request);
+        Task<ApiResponse<object?>> DeleteAsync(Guid id);
     }
 }

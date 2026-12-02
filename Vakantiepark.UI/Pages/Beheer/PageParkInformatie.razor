@@ -1,0 +1,289 @@
+@page "/beheer/parkinformatie"
+@attribute [Authorize(Roles = Roles.Staff)]
+@using Vakantiepark.Shared.DTOs.Park
+@using Vakantiepark.UI.Application.Extensions
+@inject IParkFacilityService ParkFacilityService
+
+<PageTitle>Parkinformatie beheren | Vakantiepark D'r op Uut</PageTitle>
+
+<section class="page-head">
+    <div class="container">
+        <div class="eyebrow">Beheer</div>
+        <h1 class="page-title mt-2">Parkinformatie beheren</h1>
+        <p class="page-intro mt-3 mb-0">Horeca, winkels en voorzieningen met hun openingstijden per weekdag. Wijzigingen staan meteen in de app van de gast.</p>
+    </div>
+</section>
+
+<section class="section-pad">
+    <div class="container">
+        @if (errorMessage is not null)
+        {
+            <div class="alert alert-danger" role="alert">@errorMessage</div>
+        }
+        @if (successMessage is not null)
+        {
+            <div class="alert alert-success" role="status">@successMessage</div>
+        }
+
+        <div class="mb-3">
+            <button type="button" class="btn btn-du" @onclick="OpenCreate" disabled="@isBusy">Nieuw onderdeel</button>
+        </div>
+
+        @if (facilities is null)
+        {
+            <div class="p-4 border rounded-4 bg-white shadow-sm" role="status">De parkinformatie wordt opgehaald…</div>
+        }
+        else
+        {
+            @foreach (ParkFacilityResponse facility in facilities.Where(f => f.StartsAt is null))
+            {
+                <div class="info-block h-auto d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
+                    <div>
+                        <div class="fw-semibold">@facility.Name <span class="badge rounded-pill text-bg-secondary ms-2">@CategoryLabel(facility.Category)</span></div>
+                        <div class="text-muted-du small">@facility.Location · @Today(facility)</div>
+                        @if (facility.ExtraRule is not null)
+                        {
+                            <div class="text-muted-du small">@facility.ExtraRule</div>
+                        }
+                    </div>
+                    @if (pendingDelete?.Id == facility.Id)
+                    {
+                        <div class="alert alert-warning w-100 mb-0" role="alert">
+                            <p>Weet je zeker dat je <strong>@facility.Name</strong> wilt verwijderen? Gasten zien het onderdeel dan niet meer in de app.</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-du-light" @onclick="() => pendingDelete = null" disabled="@isBusy">Terug</button>
+                                <button type="button" class="btn btn-du-light text-danger" @onclick="ConfirmDeleteAsync" disabled="@isBusy">@(isBusy ? "Bezig…" : "Ja, verwijderen")</button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-du-light" @onclick="() => OpenEdit(facility)" disabled="@isBusy">Bewerken</button>
+                            <button type="button" class="btn btn-du-light text-danger" @onclick="() => AskToDelete(facility)" disabled="@isBusy">Verwijderen</button>
+                        </div>
+                    }
+                </div>
+            }
+        }
+
+        @if (editor is ParkFacilityUpsertRequest form)
+        {
+            <EditForm Model="form" OnValidSubmit="SaveAsync" class="detail-meta-card mt-4">
+                <DataAnnotationsValidator />
+                <h2 class="h5 mb-3">@(editingId is null ? "Nieuw onderdeel" : "Onderdeel bewerken")</h2>
+
+                <div class="mb-3">
+                    <label class="form-label" for="facility-name">Naam</label>
+                    <InputText id="facility-name" class="form-control" @bind="form.Name" disabled="@isBusy" />
+                    <ValidationMessage For="() => form.Name" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="facility-description">Beschrijving</label>
+                    <InputText id="facility-description" class="form-control" @bind="form.Description" disabled="@isBusy" />
+                    <ValidationMessage For="() => form.Description" />
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="facility-category">Categorie</label>
+                        <InputSelect id="facility-category" class="form-select" @bind-Value="form.Category" disabled="@isBusy">
+                            <option value="">Kies een categorie</option>
+                            <option value="FoodAndDrink">Horeca</option>
+                            <option value="Supermarket">Supermarkt</option>
+                            <option value="Facility">Voorziening</option>
+                        </InputSelect>
+                        <ValidationMessage For="() => form.Category" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="facility-location">Locatie</label>
+                        <InputText id="facility-location" class="form-control" @bind="form.Location" disabled="@isBusy" />
+                        <ValidationMessage For="() => form.Location" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="facility-photo">Foto (URL)</label>
+                        <InputText id="facility-photo" class="form-control" @bind="form.PhotoUrl" disabled="@isBusy" />
+                        <ValidationMessage For="() => form.PhotoUrl" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="facility-extra">Extra regel</label>
+                    <InputText id="facility-extra" class="form-control" @bind="form.ExtraRule" placeholder="zoals: keuken sluit om 21:30" disabled="@isBusy" />
+                    <ValidationMessage For="() => form.ExtraRule" />
+                </div>
+
+                <h3 class="h6 mt-4 mb-2">Openingstijden per weekdag</h3>
+                @foreach (FacilityDayRequest day in form.Days)
+                {
+                    bool closed = day.OpensAt is null;
+                    <div class="row align-items-center g-2 mb-2">
+                        <div class="col-4 col-sm-3 fw-semibold">@day.Day.DayName()</div>
+                        <div class="col-3 col-sm-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id=@("closed-" + day.Day) checked="@closed" @onchange="args => ToggleDay(day, Convert.ToBoolean(args.Value))" disabled="@isBusy" />
+                                <label class="form-check-label small" for=@("closed-" + day.Day)>Gesloten</label>
+                            </div>
+                        </div>
+                        <div class="col-5 col-sm-6 d-flex gap-2">
+                            <InputDate Type="InputDateType.Time" class="form-control w-auto" @bind-Value="day.OpensAt" disabled="@(closed || isBusy)" aria-label="@("Openingstijd " + day.Day.DayName())" />
+                            <InputDate Type="InputDateType.Time" class="form-control w-auto" @bind-Value="day.ClosesAt" disabled="@(closed || isBusy)" aria-label="@("Sluitingstijd " + day.Day.DayName())" />
+                        </div>
+                    </div>
+                }
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button type="button" class="btn btn-du-light" @onclick="CloseEditor" disabled="@isBusy">Terug</button>
+                    <button type="submit" class="btn btn-du" disabled="@isBusy">
+                        @(isBusy ? "Bezig…" : "Opslaan")
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@code {
+    private const string LoadFailedMessage = "De parkinformatie kon niet worden opgehaald. Probeer het opnieuw.";
+
+    private List<ParkFacilityResponse>? facilities;
+    private string? errorMessage;
+    private string? successMessage;
+    private bool isBusy;
+
+    private ParkFacilityUpsertRequest? editor;
+    private Guid? editingId;
+
+    private ParkFacilityResponse? pendingDelete;
+
+    protected override async Task OnInitializedAsync()
+        => await RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        ApiResponse<List<ParkFacilityResponse>> response = await ParkFacilityService.GetAllAsync();
+        facilities = response.Succeeded ? response.Value : null;
+        errorMessage = response.Succeeded ? null : response.Message ?? LoadFailedMessage;
+    }
+
+    private void OpenCreate()
+    {
+        successMessage = null;
+        errorMessage = null;
+        editingId = null;
+        editor = new ParkFacilityUpsertRequest { Days = EmptyDays() };
+    }
+
+    private void OpenEdit(ParkFacilityResponse facility)
+    {
+        successMessage = null;
+        errorMessage = null;
+        editingId = facility.Id;
+        editor = new ParkFacilityUpsertRequest
+        {
+            Name = facility.Name,
+            Description = facility.Description,
+            Category = facility.Category,
+            Location = facility.Location,
+            PhotoUrl = facility.PhotoUrl,
+            ExtraRule = facility.ExtraRule,
+            Days = DaysFrom(facility),
+        };
+    }
+
+    private void CloseEditor()
+        => editor = null;
+
+    // Unticking "Gesloten" starts from a sensible window; ticking it clears the times of that day.
+    private void ToggleDay(FacilityDayRequest day, bool closed)
+    {
+        if (closed)
+        {
+            day.OpensAt = null;
+            day.ClosesAt = null;
+            return;
+        }
+
+        day.OpensAt ??= new TimeOnly(9, 0);
+        day.ClosesAt ??= new TimeOnly(17, 0);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (editor is not ParkFacilityUpsertRequest form)
+            return;
+
+        isBusy = true;
+        ApiResponse<ParkFacilityResponse> response = editingId is Guid id
+            ? await ParkFacilityService.UpdateAsync(id, form)
+            : await ParkFacilityService.CreateAsync(form);
+        isBusy = false;
+
+        if (!response.Succeeded)
+        {
+            errorMessage = response.Message ?? "Opslaan is niet gelukt. Probeer het opnieuw.";
+            return;
+        }
+
+        editor = null;
+        editingId = null;
+        successMessage = response.Message ?? "Het onderdeel is opgeslagen.";
+        await RefreshAsync();
+    }
+
+    private void AskToDelete(ParkFacilityResponse facility)
+    {
+        successMessage = null;
+        errorMessage = null;
+        pendingDelete = facility;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (pendingDelete is not ParkFacilityResponse facility)
+            return;
+
+        isBusy = true;
+        ApiResponse<object?> response = await ParkFacilityService.DeleteAsync(facility.Id);
+        isBusy = false;
+        pendingDelete = null;
+
+        if (!response.Succeeded)
+        {
+            errorMessage = response.Message ?? "Verwijderen is niet gelukt. Probeer het opnieuw.";
+            return;
+        }
+
+        successMessage = response.Message ?? "Het onderdeel is verwijderd.";
+        await RefreshAsync();
+    }
+
+    private static List<FacilityDayRequest> EmptyDays()
+        => Enum.GetValues<DayOfWeek>()
+            .Select(day => new FacilityDayRequest { Day = day })
+            .ToList();
+
+    private static List<FacilityDayRequest> DaysFrom(ParkFacilityResponse facility)
+        => Enum.GetValues<DayOfWeek>()
+            .Select(day =>
+            {
+                FacilityDayResponse? row = facility.Days.Find(existing => existing.Day == day);
+                return new FacilityDayRequest { Day = day, OpensAt = row?.OpensAt, ClosesAt = row?.ClosesAt };
+            })
+            .ToList();
+
+    private static string CategoryLabel(string category) => category switch
+    {
+        "FoodAndDrink" => "Horeca",
+        "Supermarket" => "Supermarkt",
+        "Facility" => "Voorziening",
+        _ => category,
+    };
+
+    private static string Today(ParkFacilityResponse facility)
+    {
+        FacilityDayResponse? today = facility.Days.Find(day => day.Day == DateTime.Today.DayOfWeek);
+        if (today?.OpensAt is TimeOnly opens && today.ClosesAt is TimeOnly closes)
+            return $"{opens:HH:mm} – {closes:HH:mm}";
+
+        return "vandaag gesloten";
+    }
+}

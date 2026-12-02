@@ -1,5 +1,6 @@
 @page "/parkinformatie"
 @using Vakantiepark.Shared.DTOs.Park
+@using Vakantiepark.UI.Application.Extensions
 @implements IDisposable
 @inject IParkFacilityService ParkFacilityService
 @inject OfflineStorage OfflineStorage
@@ -62,7 +63,23 @@
                                     }
                                 </div>
                                 <p class="small text-muted-du mb-2">@facility.Location · @When(facility)</p>
-                                <p class="mb-0">@facility.Description</p>
+                                <p class="mb-2">@facility.Description</p>
+                                @if (facility.ExtraRule is not null)
+                                {
+                                    <p class="small text-muted-du mb-2">@facility.ExtraRule</p>
+                                }
+                                @if (facility.Days.Count > 0)
+                                {
+                                    <details>
+                                        <summary class="small text-muted-du">Openingstijden per dag</summary>
+                                        <ul class="small mb-0 mt-1">
+                                            @foreach (FacilityDayResponse day in facility.Days)
+                                            {
+                                                <li>@DayLabel(day.Day): @(day.OpensAt is null ? "gesloten" : $"{day.OpensAt:HH:mm} – {day.ClosesAt:HH:mm}")</li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
                             </div>
                         </div>
                     }
@@ -136,11 +153,19 @@
     public void Dispose()
         => ConnectionState.Changed -= OnConnectionChanged;
 
+    private static string DayLabel(DayOfWeek day)
+        => day.DayName();
+
     private static string When(ParkFacilityResponse facility)
     {
         if (facility.StartsAt is not null && facility.EndsAt is not null)
             return $"{facility.StartsAt.Value.ToLocalTime():dddd d MMMM, HH:mm} – {facility.EndsAt.Value.ToLocalTime():HH:mm}";
 
-        return $"Elke dag {facility.OpensAt:HH:mm} – {facility.ClosesAt:HH:mm}";
+        // US-28: the guests are on the park, so their device clock is the park's weekday.
+        FacilityDayResponse? today = facility.Days.Find(day => day.Day == DateTime.Today.DayOfWeek);
+        if (today?.OpensAt is TimeOnly opens && today.ClosesAt is TimeOnly closes)
+            return $"Vandaag {opens:HH:mm} – {closes:HH:mm}";
+
+        return "Vandaag gesloten";
     }
 }

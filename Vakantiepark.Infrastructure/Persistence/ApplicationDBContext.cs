@@ -26,6 +26,7 @@ namespace Vakantiepark.Infrastructure.Persistence
         public DbSet<User> Users => Set<User>();
         public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
         public DbSet<ParkFacility> ParkFacilities => Set<ParkFacility>();
+        public DbSet<FacilityOpeningTime> FacilityOpeningTimes => Set<FacilityOpeningTime>();
         public DbSet<Cleaning> Cleanings => Set<Cleaning>();
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<SwimSlot> SwimSlots => Set<SwimSlot>();
@@ -58,6 +59,7 @@ namespace Vakantiepark.Infrastructure.Persistence
             builder.Entity<User>(options => options.Configure());
             builder.Entity<TrustedDevice>(options => options.Configure());
             builder.Entity<ParkFacility>(options => options.Configure());
+            builder.Entity<FacilityOpeningTime>(options => options.Configure());
             builder.Entity<Cleaning>(options => options.Configure());
             builder.Entity<Payment>(options => options.Configure());
             builder.Entity<SwimSlot>(options => options.Configure());

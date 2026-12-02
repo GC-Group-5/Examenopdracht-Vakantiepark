@@ -70,6 +70,18 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(Roles.Staff, attribute?.Roles);
         }
 
+        // US-28: guests read the park information without logging in; only staff change it.
+        [Theory]
+        [InlineData(nameof(ParkFacilityController.CreateAsync))]
+        [InlineData(nameof(ParkFacilityController.UpdateAsync))]
+        [InlineData(nameof(ParkFacilityController.DeleteAsync))]
+        public void ParkFacilityChanges_OnlyForStaff(string action)
+        {
+            AuthorizeAttribute? attribute = typeof(ParkFacilityController).GetMethod(action)?.GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.Staff, attribute?.Roles);
+        }
+
         [Fact]
         public void Reservations_OnlyForStaff()
         {
