@@ -588,6 +588,7 @@ namespace Vakantiepark.Application.Services
             response.CancellationFee = booking.CancellationFee;
             response.BankAccountNumber = settings.BankAccountNumber;
             response.BankAccountName = settings.BankAccountName;
+            response.FaultPhoneNumber = settings.FaultPhoneNumber;
             return response;
         }
 

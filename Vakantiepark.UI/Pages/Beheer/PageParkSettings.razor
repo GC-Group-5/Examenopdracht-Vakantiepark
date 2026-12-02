@@ -123,6 +123,12 @@
                                     </div>
                                     <ValidationMessage For="() => settings.Rules.PetCleaningFee" />
                                 </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="fault-phone">Storingsnummer</label>
+                                    <InputText id="fault-phone" type="tel" class="form-control" maxlength="20" @bind-Value="settings.Rules.FaultPhoneNumber" />
+                                    <div class="form-text">Voor gasten als de receptie gesloten is.</div>
+                                    <ValidationMessage For="() => settings.Rules.FaultPhoneNumber" />
+                                </div>
                             </div>
                         </fieldset>
                     </div>

@@ -18,5 +18,10 @@ namespace Vakantiepark.API.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAllAsync()
             => await RunAsync(() => ParkFacilityService.GetAllAsync());
+
+        // Public too (US-59): the storingsnummer is on the park information for everyone.
+        [HttpGet("FaultPhoneNumber")]
+        public async Task<IActionResult> GetFaultPhoneNumberAsync()
+            => await RunAsync(() => ParkFacilityService.GetFaultPhoneNumberAsync());
     }
 }

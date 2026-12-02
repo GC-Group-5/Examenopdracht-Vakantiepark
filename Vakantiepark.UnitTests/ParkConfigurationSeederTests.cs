@@ -89,6 +89,7 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(20m, settings.DepositPercentage);
             Assert.Equal(30, settings.FreeCancellationDaysBeforeArrival);
             Assert.Equal(7, settings.NoRefundDaysBeforeArrival);
+            Assert.Equal("06 12345678", settings.FaultPhoneNumber);
         }
     }
 }

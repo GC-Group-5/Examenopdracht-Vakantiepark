@@ -149,6 +149,7 @@ namespace Vakantiepark.UnitTests
                 DepositDueDaysBeforeArrival = 7,
                 BankAccountNumber = "NL91 ABNA 0417 1643 00",
                 BankAccountName = "Vakantiepark D'r op Uut",
+                FaultPhoneNumber = "06 12345678",
                 PoolOpensAt = new TimeOnly(9, 0),
                 PoolClosesAt = new TimeOnly(21, 0),
                 SwimSlotMinutes = 90,

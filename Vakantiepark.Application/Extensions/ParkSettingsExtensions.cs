@@ -23,6 +23,7 @@ namespace Vakantiepark.Application.Extensions
             SecurityDeposit = settings.SecurityDeposit,
             BankAccountNumber = settings.BankAccountNumber,
             BankAccountName = settings.BankAccountName,
+            FaultPhoneNumber = settings.FaultPhoneNumber,
         };
 
         // Called after model validation, so every required value is filled in.
@@ -43,6 +44,7 @@ namespace Vakantiepark.Application.Extensions
             settings.SecurityDeposit = request.SecurityDeposit!.Value;
             settings.BankAccountNumber = request.BankAccountNumber.Trim();
             settings.BankAccountName = request.BankAccountName.Trim();
+            settings.FaultPhoneNumber = request.FaultPhoneNumber.Trim();
         }
 
         public static TimeOnly GetArrivalTime(this ParkSettings settings, AccommodationCategory category)

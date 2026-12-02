@@ -813,6 +813,12 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("deposit_percentage");
 
+                    b.Property<string>("FaultPhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("fault_phone_number");
+
                     b.Property<int>("FreeCancellationDaysBeforeArrival")
                         .HasColumnType("integer")
                         .HasColumnName("free_cancellation_days_before_arrival");

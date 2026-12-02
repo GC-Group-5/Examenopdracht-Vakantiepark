@@ -67,6 +67,9 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
         public const string DefaultBankAccountNumber = "NL91 ABNA 0417 1643 00";
         public const string DefaultBankAccountName = "Vakantiepark D'r op Uut";
 
+        // US-59: the number the client gave on 1 December.
+        public const string DefaultFaultPhoneNumber = "06 12345678";
+
         public static ParkSettings BuildParkSettings(DateTime now) => new()
         {
             Id = Guid.NewGuid(),
@@ -86,6 +89,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             // A test account until the client gives the real one (open question in US-46).
             BankAccountNumber = DefaultBankAccountNumber,
             BankAccountName = DefaultBankAccountName,
+            FaultPhoneNumber = DefaultFaultPhoneNumber,
             // Until the client answers (asked on 26 November): 09:00 to 21:00, slots of 1.5 hours, 80 people.
             PoolOpensAt = new TimeOnly(9, 0),
             PoolClosesAt = new TimeOnly(21, 0),

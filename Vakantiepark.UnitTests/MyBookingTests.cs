@@ -126,6 +126,14 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
+        public async Task GetMine_Booking_HasFaultPhoneNumberFromParkSettings()
+        {
+            MyBookingResponse response = await _sut.GetMineAsync(_booking.Id);
+
+            Assert.Equal("06 12345678", response.FaultPhoneNumber);
+        }
+
+        [Fact]
         public async Task GetMine_UnknownBookingId_ThrowsNotFound()
         {
             KeyNotFoundException exception = await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.GetMineAsync(Guid.NewGuid()));

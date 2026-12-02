@@ -15,6 +15,7 @@ namespace Vakantiepark.Infrastructure.Persistence.Configurations
             builder.Property(settings => settings.SecurityDeposit).HasPrecision(18, 2);
             builder.Property(settings => settings.BankAccountNumber).IsRequired().HasMaxLength(34);
             builder.Property(settings => settings.BankAccountName).IsRequired().HasMaxLength(100);
+            builder.Property(settings => settings.FaultPhoneNumber).IsRequired().HasMaxLength(20);
         }
     }
 }

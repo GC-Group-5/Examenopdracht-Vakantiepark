@@ -61,5 +61,11 @@ namespace Vakantiepark.Shared.DTOs.Park
         [Required(ErrorMessage = "Vul de tenaamstelling van de rekening in.")]
         [StringLength(100, ErrorMessage = "De tenaamstelling mag maximaal 100 tekens zijn.")]
         public string BankAccountName { get; set; } = string.Empty;
+
+        // US-59: guests call this number when the reception is closed.
+        [Required(ErrorMessage = "Vul het storingsnummer in.")]
+        [Phone(ErrorMessage = "Vul een geldig telefoonnummer in.")]
+        [StringLength(20, ErrorMessage = "Het storingsnummer mag maximaal 20 tekens zijn.")]
+        public string FaultPhoneNumber { get; set; } = string.Empty;
     }
 }

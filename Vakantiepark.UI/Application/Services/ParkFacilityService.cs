@@ -15,5 +15,8 @@ namespace Vakantiepark.UI.Application.Services
 
         public async Task<ApiResponse<List<ParkFacilityResponse>>> GetAllAsync()
             => await HttpService.GetAsync<List<ParkFacilityResponse>>("/ParkFacility");
+
+        public async Task<ApiResponse<string>> GetFaultPhoneNumberAsync()
+            => await HttpService.GetAsync<string>("/ParkFacility/FaultPhoneNumber");
     }
 }

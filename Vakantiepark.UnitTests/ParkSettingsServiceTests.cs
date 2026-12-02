@@ -52,6 +52,7 @@ namespace Vakantiepark.UnitTests
             request.SecurityDeposit = 300m;
             request.CampingArrivalTime = new TimeOnly(14, 0);
             request.CampingDepartureTime = new TimeOnly(12, 0);
+            request.FaultPhoneNumber = " 06 87654321 ";
 
             await _sut.UpdateAsync(request);
 
@@ -60,6 +61,7 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(300m, _settings.SecurityDeposit);
             Assert.Equal(new TimeOnly(14, 0), _settings.CampingArrivalTime);
             Assert.Equal(new TimeOnly(12, 0), _settings.CampingDepartureTime);
+            Assert.Equal("06 87654321", _settings.FaultPhoneNumber);
             _settingsRepository.Verify(x => x.UpdateAsync(_settings), Times.Once);
         }
 
