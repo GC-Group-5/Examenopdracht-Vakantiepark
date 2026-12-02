@@ -185,7 +185,15 @@
 
     // US-33: a staff member searches for a guest on the phone; the flag travels on to the booking page.
     [SupplyParameterFromQuery(Name = "telefonisch")]
-    public bool PhoneBooking { get; set; }
+    public bool PhoneBookingRequested { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    private bool isStaff;
+
+    // Only staff get the phone mode; anyone else with the flag in the address simply searches as a guest.
+    private bool PhoneBooking => PhoneBookingRequested && isStaff;
 
     private string SelectedZoneId = "";
     private int NumberOfGuests = 2;
@@ -221,6 +229,9 @@
 
     protected override async Task OnInitializedAsync()
     {
+        AuthenticationState state = await AuthenticationState;
+        isStaff = state.User.IsInRole(Roles.Medewerker) || state.User.IsInRole(Roles.Beheerder);
+
         ApiResponse<List<AccommodationResponse>> accommodations = await SearchService.GetAccommodationsAsync();
         ApiResponse<List<ZoneOptionResponse>> zones = await SearchService.GetZoneOptionsAsync();
 

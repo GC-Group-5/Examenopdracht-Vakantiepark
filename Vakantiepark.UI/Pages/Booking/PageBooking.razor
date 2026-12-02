@@ -11,7 +11,7 @@
     <div class="container">
         <BookingSteps CurrentStep="@(showSummary ? 3 : 2)" />
         <div class="eyebrow">@(PhoneBooking ? "Telefonische boeking" : "Boeken")</div>
-        <h1 class="page-title mt-2">@(showSummary ? "Controleer je boeking" : "Jouw gegevens")</h1>
+        <h1 class="page-title mt-2">@(PhoneBooking ? (showSummary ? "Controleer de boeking" : "Gegevens van de gast") : (showSummary ? "Controleer je boeking" : "Jouw gegevens"))</h1>
         @if (quote is not null)
         {
             <p class="page-intro mt-3 mb-0">
@@ -307,7 +307,15 @@
 
     // US-33: a staff member books for a guest on the phone; the same form, saved through the staff endpoint.
     [SupplyParameterFromQuery(Name = "telefonisch")]
-    public bool PhoneBooking { get; set; }
+    public bool PhoneBookingRequested { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    private bool isStaff;
+
+    // Only staff get the phone mode; anyone else with the flag in the address simply books as a guest.
+    private bool PhoneBooking => PhoneBookingRequested && isStaff;
 
     private bool HasStay => !string.IsNullOrWhiteSpace(AccommodationTypeSlug)
         && ArrivalDate is not null
@@ -326,6 +334,9 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        AuthenticationState state = await AuthenticationState;
+        isStaff = state.User.IsInRole(Roles.Medewerker) || state.User.IsInRole(Roles.Beheerder);
+
         if (!HasStay)
             return;
 
