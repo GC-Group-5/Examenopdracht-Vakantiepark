@@ -9,11 +9,13 @@ namespace Vakantiepark.Application.Services
     public class ParkFacilityService : IParkFacilityService
     {
         private readonly IRepository<ParkFacility> ParkFacilityRepository;
+        private readonly IRepository<ParkSettings> ParkSettingsRepository;
         private readonly TimeProvider TimeProvider;
 
-        public ParkFacilityService(IRepository<ParkFacility> parkFacilityRepository, TimeProvider timeProvider)
+        public ParkFacilityService(IRepository<ParkFacility> parkFacilityRepository, IRepository<ParkSettings> parkSettingsRepository, TimeProvider timeProvider)
         {
             ParkFacilityRepository = parkFacilityRepository;
+            ParkSettingsRepository = parkSettingsRepository;
             TimeProvider = timeProvider;
         }
 
@@ -29,6 +31,14 @@ namespace Vakantiepark.Application.Services
                 .ThenBy(facility => facility.Name)
                 .Select(facility => facility.ToResponse(parkNow))
                 .ToList();
+        }
+
+        public async Task<string> GetFaultPhoneNumberAsync()
+        {
+            ParkSettings settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
+                ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
+
+            return settings.FaultPhoneNumber;
         }
     }
 }

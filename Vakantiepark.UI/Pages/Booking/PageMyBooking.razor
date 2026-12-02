@@ -96,6 +96,9 @@
                     </div>
                 }
 
+                <h3 class="h5 mt-4 mb-3">Contact</h3>
+                <ReceptionContact FaultPhoneNumber="@booking.FaultPhoneNumber" />
+
                 @if (successMessage is not null)
                 {
                     <div class="alert alert-success mt-4 mb-0" role="status">@successMessage</div>

@@ -22,6 +22,9 @@
             <div class="alert alert-warning" role="status">Offline, laatst bijgewerkt op @savedAt.Value.ToLocalTime().ToString(DateFormats.DateAndTime).</div>
         }
 
+        <h2 class="h3 mb-3">Receptie</h2>
+        <ReceptionContact FaultPhoneNumber="@faultPhoneNumber" />
+
         @if (facilities is null && errorMessage is null)
         {
             <div class="p-4 border rounded-4 bg-white shadow-sm" role="status">De parkinformatie wordt opgehaald…</div>
@@ -85,9 +88,11 @@
     ];
 
     private const string OfflineKey = "parkinformatie";
+    private const string FaultPhoneNumberKey = "storingsnummer";
 
     private List<ParkFacilityResponse>? facilities;
     private string? errorMessage;
+    private string? faultPhoneNumber;
 
     // US-21: set when the page shows the stored information because the API could not be reached.
     private DateTime? savedAt;
@@ -96,6 +101,7 @@
     {
         ConnectionState.Changed += OnConnectionChanged;
         await LoadAsync();
+        await LoadFaultPhoneNumberAsync();
     }
 
     // The stored information is only shown when the server cannot be reached; an error from a server that does
@@ -120,6 +126,20 @@
         errorMessage = saved is null ? response.Message ?? LoadFailedMessage : null;
     }
 
+    // Kept offline too (US-21): the number matters most when something is wrong.
+    private async Task LoadFaultPhoneNumberAsync()
+    {
+        ApiResponse<string> response = await ParkFacilityService.GetFaultPhoneNumberAsync();
+        if (response.Succeeded)
+        {
+            faultPhoneNumber = response.Value;
+            await OfflineStorage.SaveAsync(FaultPhoneNumberKey, faultPhoneNumber);
+            return;
+        }
+
+        faultPhoneNumber ??= (await OfflineStorage.GetAsync<string>(FaultPhoneNumberKey))?.Value;
+    }
+
     // Back online: fetch the latest information, which also removes the offline message.
     private void OnConnectionChanged()
     {
@@ -129,6 +149,7 @@
         InvokeAsync(async () =>
         {
             await LoadAsync();
+            await LoadFaultPhoneNumberAsync();
             StateHasChanged();
         });
     }

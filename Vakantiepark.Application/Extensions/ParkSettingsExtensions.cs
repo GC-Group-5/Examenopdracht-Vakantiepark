@@ -23,6 +23,7 @@ namespace Vakantiepark.Application.Extensions
             SecurityDeposit = settings.SecurityDeposit,
             BankAccountNumber = settings.BankAccountNumber,
             BankAccountName = settings.BankAccountName,
+            FaultPhoneNumber = settings.FaultPhoneNumber,
             SwimCancellationMinutesBeforeStart = settings.SwimCancellationMinutesBeforeStart,
         };
 
@@ -44,6 +45,7 @@ namespace Vakantiepark.Application.Extensions
             settings.SecurityDeposit = request.SecurityDeposit!.Value;
             settings.BankAccountNumber = request.BankAccountNumber.Trim();
             settings.BankAccountName = request.BankAccountName.Trim();
+            settings.FaultPhoneNumber = request.FaultPhoneNumber.Trim();
             settings.SwimCancellationMinutesBeforeStart = request.SwimCancellationMinutesBeforeStart!.Value;
         }
 

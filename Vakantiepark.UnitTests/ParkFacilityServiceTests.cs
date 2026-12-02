@@ -11,10 +11,11 @@ namespace Vakantiepark.UnitTests
     public class ParkFacilityServiceTests
     {
         private readonly Mock<IRepository<ParkFacility>> _parkFacilityRepository = new Mock<IRepository<ParkFacility>>();
+        private readonly Mock<IRepository<ParkSettings>> _parkSettingsRepository = new Mock<IRepository<ParkSettings>>();
 
         // November: the park runs on CET, UTC+1.
         private ParkFacilityService CreateService(DateTime utcNow)
-            => new ParkFacilityService(_parkFacilityRepository.Object, new FixedTimeProvider(new DateTimeOffset(utcNow, TimeSpan.Zero)));
+            => new ParkFacilityService(_parkFacilityRepository.Object, _parkSettingsRepository.Object, new FixedTimeProvider(new DateTimeOffset(utcNow, TimeSpan.Zero)));
 
         private void SetFacilities(params ParkFacility[] facilities)
             => _parkFacilityRepository.Setup(repository => repository.GetAllAsync()).ReturnsAsync(facilities);
@@ -26,6 +27,17 @@ namespace Vakantiepark.UnitTests
             OpensAt = new TimeOnly(8, 0),
             ClosesAt = new TimeOnly(18, 0),
         };
+
+        [Fact]
+        public async Task GetFaultPhoneNumberAsync_ReturnsTheNumberFromTheParkSettings()
+        {
+            _parkSettingsRepository.Setup(repository => repository.GetAllAsync())
+                .ReturnsAsync([TestData.CreateParkSettings(settings => settings.FaultPhoneNumber = "06 87654321")]);
+
+            string result = await CreateService(new DateTime(2026, 11, 23, 12, 0, 0)).GetFaultPhoneNumberAsync();
+
+            Assert.Equal("06 87654321", result);
+        }
 
         [Fact]
         public async Task GetAllAsync_ParkTimeWithinOpeningHours_IsOpen()
