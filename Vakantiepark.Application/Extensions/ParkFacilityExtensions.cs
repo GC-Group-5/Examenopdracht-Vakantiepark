@@ -15,19 +15,23 @@ namespace Vakantiepark.Application.Extensions
             DayOfWeek today = parkNow.DateTime.DayOfWeek;
             DayOfWeek yesterday = (DayOfWeek)(((int)today + 6) % 7);
 
-            // US-28: today's weekday decides; a closed day is never open.
+            // US-28: today's times only count from today's opening time; times that run past midnight,
+            // like 22:00 – 01:00, belong to the evening they start in.
             FacilityOpeningTime? todayTimes = facility.OpeningTimes.Find(times => times.Day == today);
-            if (todayTimes?.OpensAt is TimeOnly opens && todayTimes.ClosesAt is TimeOnly closes)
-            {
-                // Times that run past midnight, like 22:00 – 01:00, are open on both sides of the wrap.
-                return closes > opens ? time >= opens && time < closes : time >= opens || time < closes;
-            }
+            bool openToday = todayTimes?.OpensAt is TimeOnly opens
+                && todayTimes.ClosesAt is TimeOnly closes
+                && time >= opens
+                && (closes < opens || time < closes);
 
-            // Yesterday's night can still be running after midnight, like Friday 22:00 – 01:00.
+            // Yesterday's night can still be running after midnight, like Friday 22:00 – 01:00 on Saturday 00:30,
+            // whatever today's own times are.
             FacilityOpeningTime? yesterdayTimes = facility.OpeningTimes.Find(times => times.Day == yesterday);
-            return yesterdayTimes?.OpensAt is TimeOnly nightOpens
+            bool openFromYesterday = yesterdayTimes?.OpensAt is TimeOnly nightOpens
                 && yesterdayTimes.ClosesAt is TimeOnly nightCloses
-                && nightCloses < nightOpens && time < nightCloses;
+                && nightCloses < nightOpens
+                && time < nightCloses;
+
+            return openToday || openFromYesterday;
         }
 
         public static ParkFacilityResponse ToResponse(this ParkFacility facility, DateTimeOffset parkNow) => new()

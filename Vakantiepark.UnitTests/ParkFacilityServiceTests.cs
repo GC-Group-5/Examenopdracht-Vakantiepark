@@ -129,6 +129,48 @@ namespace Vakantiepark.UnitTests
             Assert.True(Assert.Single(result).IsOpen);
         }
 
+        // The next day has its own daytime hours: the night that started yesterday still counts.
+        [Fact]
+        public async Task GetAllAsync_OpeningOverMidnight_AfterMidnightNextDayOpensLater_IsOpen()
+        {
+            SetFacilities(new ParkFacility
+            {
+                Name = "Nachthok",
+                Category = ParkFacilityCategory.FoodAndDrink,
+                OpeningTimes =
+                [
+                    new FacilityOpeningTime { Day = DayOfWeek.Friday, OpensAt = new TimeOnly(22, 0), ClosesAt = new TimeOnly(1, 0) },
+                    new FacilityOpeningTime { Day = DayOfWeek.Saturday, OpensAt = new TimeOnly(17, 0), ClosesAt = new TimeOnly(22, 0) },
+                ],
+            });
+
+            // Saturday 00:30 park time.
+            List<ParkFacilityResponse> result = await CreateService(new DateTime(2026, 11, 27, 23, 30, 0)).GetAllAsync();
+
+            Assert.True(Assert.Single(result).IsOpen);
+        }
+
+        // Today's night has not started yet, and yesterday was closed.
+        [Fact]
+        public async Task GetAllAsync_TodayOpensTonightAndYesterdayClosed_AfterMidnight_IsClosed()
+        {
+            SetFacilities(new ParkFacility
+            {
+                Name = "Nachthok",
+                Category = ParkFacilityCategory.FoodAndDrink,
+                OpeningTimes =
+                [
+                    new FacilityOpeningTime { Day = DayOfWeek.Friday },
+                    new FacilityOpeningTime { Day = DayOfWeek.Saturday, OpensAt = new TimeOnly(22, 0), ClosesAt = new TimeOnly(1, 0) },
+                ],
+            });
+
+            // Saturday 00:30 park time.
+            List<ParkFacilityResponse> result = await CreateService(new DateTime(2026, 11, 27, 23, 30, 0)).GetAllAsync();
+
+            Assert.False(Assert.Single(result).IsOpen);
+        }
+
         [Fact]
         public async Task GetAllAsync_OpeningOverMidnight_AfterClosing_IsClosed()
         {
