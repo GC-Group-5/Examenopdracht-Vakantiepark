@@ -30,28 +30,47 @@ namespace Vakantiepark.Application.Services
             TimeProvider = timeProvider;
         }
 
+        // US-55: running and coming periods first (soonest first), then the history (latest first).
         public async Task<MaintenanceUnitOverviewResponse> GetOverviewAsync(string accommodationUnitCode)
         {
             Accommodation unit = await GetUnitAsync(accommodationUnitCode);
+            DateOnly today = TimeProvider.GetToday();
 
             List<MaintenancePeriod> periods = (await GetPeriodsOfUnitAsync(unit.Id))
-                .OrderByDescending(period => period.StartDate)
+                .OrderBy(period => period.EndDate < today)
+                .ThenBy(period => period.EndDate < today ? -period.StartDate.DayNumber : period.StartDate.DayNumber)
                 .ToList();
 
-            MaintenanceUnitOverviewResponse overview = new()
-            {
-                UnitCode = unit.Code,
-                UnitName = unit.Name,
-            };
+            return await ToOverviewAsync(unit, periods);
+        }
 
-            foreach (MaintenancePeriod period in periods)
+        // US-55: every unit that is out of service now or later, so staff see what is blocked without
+        // picking each unit; the unit with the earliest period (a running one) comes first.
+        public async Task<List<MaintenanceUnitOverviewResponse>> GetCurrentAsync()
+        {
+            DateOnly today = TimeProvider.GetToday();
+            List<MaintenancePeriod> periods = (await PeriodRepository.GetAllAsync())
+                .Where(period => period.EndDate >= today)
+                .ToList();
+            if (periods.Count == 0)
+                return [];
+
+            List<Accommodation> units = await UnitRepository.GetAllWithDetailsAsync();
+            List<MaintenanceUnitOverviewResponse> overviews = [];
+
+            foreach (IGrouping<Guid, MaintenancePeriod> periodsOfUnit in periods.GroupBy(period => period.AccommodationUnitId))
             {
-                MaintenancePeriodResponse response = ToResponse(period);
-                response.ConflictingBookings = await GetConflictsAsync(unit.Id, period.StartDate, period.EndDate);
-                overview.Periods.Add(response);
+                Accommodation? unit = units.FirstOrDefault(candidate => candidate.Id == periodsOfUnit.Key);
+                if (unit is null)
+                    continue;
+
+                overviews.Add(await ToOverviewAsync(unit, periodsOfUnit.OrderBy(period => period.StartDate).ToList()));
             }
 
-            return overview;
+            return overviews
+                .OrderBy(overview => overview.Periods.Min(period => period.StartDate))
+                .ThenBy(overview => overview.UnitCode)
+                .ToList();
         }
 
         public async Task<MaintenancePeriodSaveResult> CreateAsync(CreateMaintenancePeriodRequest request)
@@ -134,6 +153,24 @@ namespace Vakantiepark.Application.Services
                 period.StartDate = period.EndDate;
 
             await PeriodRepository.UpdateAsync(period);
+        }
+
+        private async Task<MaintenanceUnitOverviewResponse> ToOverviewAsync(Accommodation unit, List<MaintenancePeriod> periods)
+        {
+            MaintenanceUnitOverviewResponse overview = new()
+            {
+                UnitCode = unit.Code,
+                UnitName = unit.Name,
+            };
+
+            foreach (MaintenancePeriod period in periods)
+            {
+                MaintenancePeriodResponse response = ToResponse(period);
+                response.ConflictingBookings = await GetConflictsAsync(unit.Id, period.StartDate, period.EndDate);
+                overview.Periods.Add(response);
+            }
+
+            return overview;
         }
 
         private async Task<List<MaintenancePeriod>> GetPeriodsOfUnitAsync(Guid unitId)

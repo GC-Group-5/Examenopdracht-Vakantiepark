@@ -5,6 +5,7 @@ Je boeking is gewijzigd, {{Name}}
 JE VERBLIJF
 Boekingsnummer: {{BookingNumber}}
 Verblijf:       {{AccommodationType}}
+Accommodatie:   {{Accommodation}}
 Aankomst:       {{ArrivalDate}} vanaf {{ArrivalTime}}
 Vertrek:        {{DepartureDate}} vóór {{DepartureTime}}
 Reisgezelschap: {{NumberOfGuests}}: {{Party}}
