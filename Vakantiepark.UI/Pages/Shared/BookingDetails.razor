@@ -26,37 +26,40 @@
     <dt class="col-sm-4">Aankomst en vertrek</dt>
     <dd class="col-sm-8">Aankomst vanaf @Booking.ArrivalTime.ToString(DateFormats.Time), vertrek vóór @Booking.DepartureTime.ToString(DateFormats.Time)</dd>
 
-    <dt class="col-sm-4">Reisgezelschap</dt>
-    <dd class="col-sm-8">
-        @TravellerAgeExtensions.PartyLabel(Booking.NumberOfGuests, Booking.NumberOfChildrenUnder12)
-        <ul class="list-unstyled mb-0">
-            @foreach (GuestResponse guest in Booking.Guests)
+    @if (!Compact)
+    {
+        <dt class="col-sm-4">Reisgezelschap</dt>
+        <dd class="col-sm-8">
+            @TravellerAgeExtensions.PartyLabel(Booking.NumberOfGuests, Booking.NumberOfChildrenUnder12)
+            <ul class="list-unstyled mb-0">
+                @foreach (GuestResponse guest in Booking.Guests)
+                {
+                    <li>@TravellerAgeExtensions.TravellerLabel(guest.Name, guest.BirthDate, Booking.ArrivalDate, guest.IsMainBooker)</li>
+                }
+            </ul>
+            @if (TravellerAgeExtensions.MissingTravellersLabel(Booking.NumberOfGuests, Booking.Guests.Count) is string missing)
             {
-                <li>@TravellerAgeExtensions.TravellerLabel(guest.Name, guest.BirthDate, Booking.ArrivalDate, guest.IsMainBooker)</li>
+                <div class="text-muted-du small">@missing</div>
             }
-        </ul>
-        @if (TravellerAgeExtensions.MissingTravellersLabel(Booking.NumberOfGuests, Booking.Guests.Count) is string missing)
+        </dd>
+
+        <dt class="col-sm-4">Huisdieren</dt>
+        <dd class="col-sm-8">@(Booking.NumberOfPets == 0 ? "Geen" : StayLabels.Pets(Booking.NumberOfPets))</dd>
+
+        @if (ForStaff)
         {
-            <div class="text-muted-du small">@missing</div>
+            <dt class="col-sm-4">Rolstoeltoegankelijk</dt>
+            <dd class="col-sm-8">@(Booking.WheelchairAccessible ? "Ja" : "Nee")</dd>
+
+            <dt class="col-sm-4">Contactgegevens</dt>
+            <dd class="col-sm-8 mb-0">@Booking.Name<a class="admin-link fw-normal d-block text-truncate" href="mailto:@Booking.Email" title="@Booking.Email">@Booking.Email</a><a class="admin-link fw-normal" href="tel:@Booking.PhoneNumber">@Booking.PhoneNumber</a></dd>
         }
-    </dd>
-
-    <dt class="col-sm-4">Huisdieren</dt>
-    <dd class="col-sm-8">@(Booking.NumberOfPets == 0 ? "Geen" : StayLabels.Pets(Booking.NumberOfPets))</dd>
-
-    @if (ForStaff)
-    {
-        <dt class="col-sm-4">Rolstoeltoegankelijk</dt>
-        <dd class="col-sm-8">@(Booking.WheelchairAccessible ? "Ja" : "Nee")</dd>
-
-        <dt class="col-sm-4">Contactgegevens</dt>
-        <dd class="col-sm-8 mb-0">@Booking.Name<a class="admin-link fw-normal d-block text-truncate" href="mailto:@Booking.Email" title="@Booking.Email">@Booking.Email</a><a class="admin-link fw-normal" href="tel:@Booking.PhoneNumber">@Booking.PhoneNumber</a></dd>
-    }
-    else
-    {
-        <dt class="col-sm-4">Contactgegevens</dt>
-        @* An email address has no spaces to wrap on; a long one is cut off with … and shown whole on hover. *@
-        <dd class="col-sm-8 mb-0">@Booking.Name<span class="d-block text-truncate" title="@Booking.Email">@Booking.Email</span>@Booking.PhoneNumber</dd>
+        else
+        {
+            <dt class="col-sm-4">Contactgegevens</dt>
+            @* An email address has no spaces to wrap on; a long one is cut off with … and shown whole on hover. *@
+            <dd class="col-sm-8 mb-0">@Booking.Name<span class="d-block text-truncate" title="@Booking.Email">@Booking.Email</span>@Booking.PhoneNumber</dd>
+        }
     }
 </dl>
 
@@ -78,4 +81,8 @@
     // Staff also see accessibility and can mail or call the guest from here.
     [Parameter]
     public bool ForStaff { get; set; }
+
+    // US-68: the guest app only shows the stay; no names, birth dates or contact details.
+    [Parameter]
+    public bool Compact { get; set; }
 }

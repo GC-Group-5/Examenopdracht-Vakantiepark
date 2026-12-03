@@ -15,7 +15,10 @@
 <NavMenu InstalledApp="isInstalledApp" />
 
 <main id="inhoud" tabindex="-1">
-    @Body
+    @* US-68: pages such as Mijn boeking show a compact version in the installed app. *@
+    <CascadingValue Value="isInstalledApp" Name="InstalledApp">
+        @Body
+    </CascadingValue>
 </main>
 
 @* The footer only links to pages of the website, which the installed app does not show. *@
