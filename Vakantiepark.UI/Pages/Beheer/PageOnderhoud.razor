@@ -19,15 +19,57 @@
 
 <section class="section-pad">
     <div class="container">
+        @* US-55: what is blocked now and soon, for every unit at once; running periods first. *@
+        <h2 class="h4 mb-1">Nu en binnenkort buiten gebruik</h2>
+        <p class="text-muted-du mb-3">Per accommodatie de lopende en geplande periodes. Boekingen in een periode moeten worden verplaatst.</p>
+
+        <LoadState TValue="List<MaintenanceUnitOverviewResponse>" Value="current" ErrorMessage="@currentErrorMessage" IsEmpty="value => value.Count == 0"
+                   EmptyMessage="Er staat nu geen accommodatie buiten gebruik en er is niets gepland." LoadingText="De periodes worden geladen…" Context="currentUnits">
+            <div class="row g-3">
+                @foreach (MaintenanceUnitOverviewResponse unitOverview in currentUnits)
+                {
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <article class="detail-meta-card h-100 p-3">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <h3 class="h5 mb-0">@unitOverview.UnitCode</h3>
+                                    <div class="small text-muted-du">@unitOverview.UnitName</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-du-light" @onclick="() => ManageUnitAsync(unitOverview.UnitCode)">Beheren</button>
+                            </div>
+
+                            @foreach (MaintenancePeriodResponse period in unitOverview.Periods)
+                            {
+                                <div class="border-top mt-3 pt-3">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="fw-semibold">@PeriodDates(period.StartDate, period.EndDate)</div>
+                                            <div class="small text-muted-du">@ReasonText(period)</div>
+                                        </div>
+                                        <span class="badge rounded-pill @StatusBadgeClass(period)">@StatusLabel(period)</span>
+                                    </div>
+                                    @if (period.ConflictingBookings.Count > 0)
+                                    {
+                                        @ConflictList(period.ConflictingBookings)
+                                    }
+                                </div>
+                            }
+                        </article>
+                    </div>
+                }
+            </div>
+        </LoadState>
+
+        <h2 class="h4 mt-5 mb-1">Periodes per accommodatie</h2>
+        <p class="text-muted-du mb-3">Zet een accommodatie buiten gebruik, of pas een periode aan. De historie blijft zichtbaar.</p>
+
         <div class="detail-meta-card p-3">
             <div class="row align-items-center g-2">
                 <div class="col-12 col-md-4 col-lg-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <label class="form-label fw-semibold mb-0" for="maintenance-unit">Accommodatie</label>
-                    </div>
+                    <label class="form-label fw-semibold mb-0" for="maintenance-unit">Accommodatie</label>
                 </div>
                 <div class="col-12 col-md-8 col-lg-9">
-                    <select id="maintenance-unit" class="form-select" @bind="SelectedUnitCode" @bind:after="LoadOverviewAsync" disabled="@(units.Count == 0)">
+                    <select id="maintenance-unit" class="form-select" @ref="unitSelect" @bind="SelectedUnitCode" @bind:after="LoadOverviewAsync" disabled="@(units.Count == 0)">
                         <option value="">Kies een accommodatie</option>
                         @foreach (IGrouping<string, AccommodationResponse> group in units.GroupBy(unit => unit.TypeName))
                         {
@@ -62,15 +104,10 @@
         @if (overview is not null)
         {
             <div class="row g-3 mt-1">
-                <div class="col-12 col-xl-4">
+                <div class="col-12 col-lg-5 col-xl-4">
                     <div class="detail-meta-card h-100 p-3">
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
-                            <div>
-                                <h2 class="section-title h4 mb-1">Periode toevoegen</h2>
-                                <img class="d-block w-50 img-fluid rounded mb-2" src="@($"img/accommodaties/{SelectedUnit?.TypeSlug}/1.webp")" alt="Afbeelding @SelectedUnit?.TypeName" />
-                                <p class="fw-semibold mb-0">@overview.UnitCode · @overview.UnitName</p>
-                            </div>
-                        </div>
+                        <h3 class="h5 mb-1">Periode toevoegen</h3>
+                        <p class="small text-muted-du mb-3">@overview.UnitCode · @overview.UnitName@(SelectedUnit is null ? "" : $" · {SelectedUnit.TypeName}, zone {SelectedUnit.Zone}")</p>
 
                         <div class="row g-2">
                             <div class="col-6">
@@ -81,7 +118,7 @@
                                 <label class="form-label fw-semibold" for="maintenance-end">Tot en met</label>
                                 <InputDutchDate id="maintenance-end" class="form-control" @bind-Value="newEndDate" MinDate="@newStartDate" MinYear="@Today.Year" RangeStart="@newStartDate" disabled="@hasPendingConfirmation" />
                             </div>
-                            <div class="col-12 col-sm-6 col-xl-12">
+                            <div class="col-12 col-sm-6 col-lg-12">
                                 <label class="form-label fw-semibold" for="maintenance-reason">Reden</label>
                                 <select id="maintenance-reason" class="form-select" @bind="newReason" disabled="@hasPendingConfirmation">
                                     @foreach (KeyValuePair<string, string> reason in MaintenanceReasonLabels.All)
@@ -90,7 +127,7 @@
                                     }
                                 </select>
                             </div>
-                            <div class="col-12 col-sm-6 col-xl-12">
+                            <div class="col-12 col-sm-6 col-lg-12">
                                 <label class="form-label fw-semibold" for="maintenance-note">
                                     Toelichting @(newReason == "Other" ? "(verplicht)" : "(optioneel)")
                                 </label>
@@ -123,13 +160,12 @@
                     </div>
                 </div>
 
-                <div class="col-12 col-xl-8">
+                <div class="col-12 col-lg-7 col-xl-8">
                     <div class="detail-meta-card h-100 p-3">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div>
-                                <div class="small text-uppercase text-muted fw-semibold">Overzicht</div>
-                                <h2 class="section-title h4 mb-1">Onderhoudsperiodes</h2>
-                                <p class="small text-muted-du mb-0">Historie en geplande blokkades</p>
+                                <h3 class="h5 mb-1">Periodes van @overview.UnitCode</h3>
+                                <p class="small text-muted-du mb-0">Lopend en gepland bovenaan, daarna de historie</p>
                             </div>
 
                             @if (overview.Periods.Count > 0)
@@ -165,23 +201,15 @@
                             <article class="info-block h-auto mb-2 p-3">
                                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                                     <div>
-                                        <div class="fw-bold text-success">@PeriodDates(period.StartDate, period.EndDate)</div>
-                                        <div class="small text-muted-du">@MaintenanceReasonLabels.Get(period.Reason)@(string.IsNullOrWhiteSpace(period.Note) ? "" : $" · {period.Note}")</div>
+                                        <div class="fw-semibold">@PeriodDates(period.StartDate, period.EndDate)</div>
+                                        <div class="small text-muted-du">@ReasonText(period)</div>
                                     </div>
                                     <span class="badge rounded-pill align-self-start @StatusBadgeClass(period)">@StatusLabel(period)</span>
                                 </div>
 
-                                @if (period.ConflictingBookings.Count > 0)
+                                @if (period.ConflictingBookings.Count > 0 && period.EndDate >= Today)
                                 {
-                                    <div class="border-start border-3 border-danger ps-3 mt-3 text-danger">
-                                        <div class="small fw-semibold">Actie nodig: @period.ConflictingBookings.Count boeking(en) in deze periode</div>
-                                        <ul class="small mb-0">
-                                            @foreach (BookingConflictResponse booking in period.ConflictingBookings)
-                                            {
-                                                <li>@BookingLine(booking)</li>
-                                            }
-                                        </ul>
-                                    </div>
+                                    @ConflictList(period.ConflictingBookings)
                                 }
 
                                 @if (period.EndDate >= Today)
@@ -312,7 +340,11 @@
     private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
 
     private List<AccommodationResponse> units = [];
+    private List<MaintenanceUnitOverviewResponse>? current;
+    private string? currentErrorMessage;
     private MaintenanceUnitOverviewResponse? overview;
+    private ElementReference unitSelect;
+    private bool focusUnitSelect;
     private string SelectedUnitCode = string.Empty;
 
     private DateOnly newStartDate;
@@ -353,6 +385,26 @@
             units = response.Value.OrderBy(unit => unit.TypeName).ThenBy(unit => unit.Code).ToList();
         else
             errorMessage = response.Message ?? "De accommodaties konden niet worden geladen.";
+
+        await LoadCurrentAsync();
+    }
+
+    private async Task LoadCurrentAsync()
+    {
+        currentErrorMessage = null;
+        ApiResponse<List<MaintenanceUnitOverviewResponse>> response = await MaintenanceService.GetCurrentAsync();
+        if (response.Succeeded && response.Value is not null)
+            current = response.Value;
+        else
+            currentErrorMessage = response.Message ?? "De periodes konden niet worden geladen.";
+    }
+
+    // From the overview straight to the unit's periods; focusing the list also scrolls it into view.
+    private async Task ManageUnitAsync(string unitCode)
+    {
+        SelectedUnitCode = unitCode;
+        focusUnitSelect = true;
+        await LoadOverviewAsync();
     }
 
     private async Task LoadOverviewAsync()
@@ -369,8 +421,10 @@
         await RefreshOverviewAsync();
     }
 
+    // The overview at the top changes with every save, so it is loaded again together with the unit.
     private async Task RefreshOverviewAsync()
     {
+        await LoadCurrentAsync();
         ApiResponse<MaintenanceUnitOverviewResponse> response = await MaintenanceService.GetOverviewAsync(SelectedUnitCode);
         if (response.Succeeded && response.Value is not null)
             overview = response.Value;
@@ -475,6 +529,12 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusUnitSelect)
+        {
+            focusUnitSelect = false;
+            await unitSelect.FocusAsync();
+        }
+
         if (pendingUpdate is not null && !modalFocused)
         {
             await confirmButton.FocusAsync();
@@ -593,6 +653,20 @@
         "planned" => "text-bg-warning",
         _ => "text-bg-danger",
     };
+
+    private static string ReasonText(MaintenancePeriodResponse period)
+        => string.IsNullOrWhiteSpace(period.Note) ? MaintenanceReasonLabels.Get(period.Reason) : $"{MaintenanceReasonLabels.Get(period.Reason)} · {period.Note}";
+
+    // Each booking links to the reservation, where staff move it to another unit (US-51); the guest then gets an email.
+    private RenderFragment ConflictList(List<BookingConflictResponse> bookings) => @<div class="border-start border-3 border-danger ps-3 mt-3">
+        <div class="small fw-semibold text-danger">Actie nodig: @(bookings.Count == 1 ? "1 boeking" : $"{bookings.Count} boekingen") verplaatsen</div>
+        <ul class="list-unstyled small mb-0">
+            @foreach (BookingConflictResponse booking in bookings)
+            {
+                <li class="mt-1"><a class="admin-link" href="beheer/reserveringen/@booking.BookingId">@booking.BookingNumber</a> · @booking.Name · @booking.ArrivalDate.ToString(DateFormats.Date) – @booking.DepartureDate.ToString(DateFormats.Date)</li>
+            }
+        </ul>
+    </div>;
 
     private static string PeriodDates(DateOnly startDate, DateOnly endDate)
         => $"{startDate.ToString(DateFormats.Date)} t/m {endDate.ToString(DateFormats.Date)}";

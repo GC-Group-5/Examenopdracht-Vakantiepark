@@ -24,6 +24,16 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Where(x => x.DeletedAt == null && x.BookingId == bookingId && x.SwimSlot.Date == date)
                 .SumAsync(x => x.NumberOfPeople);
 
+        // Active(): a cancelled booking keeps its reservations as history, but its guest is not emailed again.
+        public async Task<List<SwimReservation>> GetActiveBySlotIdsAsync(List<Guid> swimSlotIds)
+            => await Active()
+                .Include(x => x.SwimSlot)
+                .Include(x => x.Booking)
+                .Where(x => swimSlotIds.Contains(x.SwimSlotId))
+                .OrderBy(x => x.SwimSlot.Date)
+                .ThenBy(x => x.SwimSlot.StartTime)
+                .ToListAsync();
+
         public async Task<List<SwimReservation>> GetBySlotIdsWithBookingAsync(List<Guid> swimSlotIds)
             => await Active()
                 .AsNoTracking()
@@ -103,9 +113,19 @@ namespace Vakantiepark.Infrastructure.Repositories
             if (await GetReservedPlacesForBookingOnAsync(reservation.BookingId, slot.Date) + reservation.NumberOfPeople > maxPlacesPerDay)
                 return SwimReservationResult.DailyLimitReached;
 
-            reservation.CreatedAt = DateTime.UtcNow;
-            Set.Add(reservation);
-            await Context.SaveChangesAsync();
+            // A booking has one reservation per slot, so the overview shows the guest once with all his places.
+            SwimReservation? existing = await Set
+                .SingleOrDefaultAsync(x => x.DeletedAt == null && x.BookingId == reservation.BookingId && x.SwimSlotId == slot.Id);
+            if (existing is null)
+            {
+                await AddAsync(reservation);
+            }
+            else
+            {
+                existing.NumberOfPeople += reservation.NumberOfPeople;
+                await UpdateAsync(existing);
+            }
+
             await transaction.CommitAsync();
             return SwimReservationResult.Reserved;
         }

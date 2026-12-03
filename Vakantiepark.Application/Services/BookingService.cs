@@ -271,7 +271,7 @@ namespace Vakantiepark.Application.Services
             if (!await BookingRepository.TryUpdateAsync(booking, request.CoTravellers.ToGuests()))
                 throw new ArgumentException(NoUnitForChangeMessage);
 
-            await SendChangeAsync(booking, plan.Type, oldTotalPrice);
+            await SendChangeAsync(booking, plan.Type, plan.Unit, oldTotalPrice);
 
             // Loaded again, so a new unit (and its zone) is on the booking that is returned.
             return await BookingRepository.GetByIdWithDetailsAsync(booking.Id) ?? booking;
@@ -491,7 +491,7 @@ namespace Vakantiepark.Application.Services
             Booking booking = await FindOwnBookingAsync(request.Token, guestBookingId);
             ParkSettings settings = await GetParkSettingsAsync();
 
-            if (!CancellationPolicy.CanChange(booking))
+            if (!CancellationPolicy.CanChange(booking, settings, TimeProvider.GetToday()))
                 throw new ArgumentException(CannotChangeMessage);
 
             return await PlanChangeAsync(booking, settings, request, booking.AccommodationUnit.Type, chosenUnitCode: null);
@@ -585,7 +585,8 @@ namespace Vakantiepark.Application.Services
         {
             MyBookingResponse response = booking.ToMyBookingResponse(BookingStatus.Get(booking, TimeProvider.GetToday()));
             response.CanCancel = CancellationPolicy.CanCancel(booking, TimeProvider.GetToday());
-            response.CanChange = CancellationPolicy.CanChange(booking);
+            response.CanChange = CancellationPolicy.CanChange(booking, settings, TimeProvider.GetToday());
+            response.LastChangeDate = CancellationPolicy.LastFreeCancellationDate(booking, settings);
             response.CancellationFee = booking.CancellationFee;
             response.BankAccountNumber = settings.BankAccountNumber;
             response.BankAccountName = settings.BankAccountName;
@@ -758,7 +759,8 @@ namespace Vakantiepark.Application.Services
             }
         }
 
-        private async Task SendChangeAsync(Booking booking, AccommodationType type, decimal oldTotalPrice)
+        // US-55: the unit is in the email, so a guest moved to another unit (maintenance) knows where he stays.
+        private async Task SendChangeAsync(Booking booking, AccommodationType type, Accommodation unit, decimal oldTotalPrice)
         {
             try
             {
@@ -772,6 +774,7 @@ namespace Vakantiepark.Application.Services
                     ["Name"] = booking.Name,
                     ["BookingNumber"] = booking.BookingNumber,
                     ["AccommodationType"] = type.Name,
+                    ["Accommodation"] = unit.Zone is null ? $"{unit.Name} ({unit.Code})" : $"{unit.Name} ({unit.Code}), zone {unit.Zone.Name}",
                     ["ArrivalDate"] = booking.ArrivalDate.ToString("dddd d MMMM yyyy", dutch),
                     ["ArrivalTime"] = booking.ArrivalTime.ToString("HH:mm", dutch),
                     ["DepartureDate"] = booking.DepartureDate.ToString("dddd d MMMM yyyy", dutch),

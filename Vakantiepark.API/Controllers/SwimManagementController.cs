@@ -29,6 +29,11 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> UpdateCapacityAsync(Guid id, ChangeSwimSlotCapacityRequest request)
             => await RunAsync(() => SwimSlotService.UpdateCapacityAsync(id, request), "De capaciteit is gewijzigd.");
 
+        // US-23/US-33: the reception books for a guest who calls; a guest himself uses SwimSlot, with the booking from his token.
+        [HttpPost("{id:guid}/Reservations")]
+        public async Task<IActionResult> ReserveForBookingNumberAsync(Guid id, CreateStaffSwimReservationRequest request)
+            => await RunAsync(() => SwimSlotService.ReserveForBookingNumberAsync(id, request), "Het zwemmoment is gereserveerd voor de gast.");
+
         [HttpDelete("Reservations/{id:guid}")]
         [Authorize(Roles = Roles.Beheerder)]
         public async Task<IActionResult> CancelReservationAsync(Guid id)

@@ -21,6 +21,9 @@ namespace Vakantiepark.UI.Application.Services
         public async Task<ApiResponse<MaintenanceUnitOverviewResponse>> GetOverviewAsync(string accommodationUnitCode)
             => await HttpService.GetAsync<MaintenanceUnitOverviewResponse>(new QueryString().Add("accommodationUnitCode", accommodationUnitCode).ToUrl("/MaintenancePeriods"));
 
+        public async Task<ApiResponse<List<MaintenanceUnitOverviewResponse>>> GetCurrentAsync()
+            => await HttpService.GetAsync<List<MaintenanceUnitOverviewResponse>>("/MaintenancePeriods/Current");
+
         public async Task<ApiResponse<MaintenancePeriodSaveResult>> CreateAsync(CreateMaintenancePeriodRequest request)
             => await HttpService.PostAsync<MaintenancePeriodSaveResult, CreateMaintenancePeriodRequest>("/MaintenancePeriods", request);
 

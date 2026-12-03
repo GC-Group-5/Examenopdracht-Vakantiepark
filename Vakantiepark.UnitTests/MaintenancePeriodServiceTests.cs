@@ -440,11 +440,62 @@ namespace Vakantiepark.UnitTests
             Assert.Equal("VP-2027-001", conflict.BookingNumber);
         }
 
+        // US-55: running and coming periods above the history.
+        [Fact]
+        public async Task GetOverviewAsync_PeriodsInTheFutureAndPast_ComingFirstThenLatestHistory()
+        {
+            MaintenancePeriod older = Period(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5));
+            MaintenancePeriod newer = Period(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 5));
+            MaintenancePeriod running = Period(new DateOnly(2027, 2, 10), new DateOnly(2027, 2, 20));
+            _periodRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([older, _period, newer, running]);
+
+            MaintenanceUnitOverviewResponse overview = await _sut.GetOverviewAsync("BERK-A");
+
+            Assert.Equal([running.Id, _period.Id, newer.Id, older.Id], overview.Periods.Select(period => period.Id).ToList());
+        }
+
+        [Fact]
+        public async Task GetCurrentAsync_RunningPlannedAndEndedPeriods_ListsUnitsWithoutTheEndedOnes()
+        {
+            Accommodation otherUnit = new() { Id = Guid.NewGuid(), Code = "EIK-B", Name = "Eik 6 personen B" };
+            Accommodation endedUnit = new() { Id = Guid.NewGuid(), Code = "BEUK-C", Name = "Beuk 8 personen C" };
+            MaintenancePeriod running = Period(new DateOnly(2027, 2, 10), new DateOnly(2027, 2, 20), otherUnit.Id);
+            MaintenancePeriod ended = Period(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 5), endedUnit.Id);
+            _periodRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([_period, running, ended]);
+            _unitRepository.Setup(x => x.GetAllWithDetailsAsync()).ReturnsAsync([_unit, otherUnit, endedUnit]);
+            _bookingRepository.Setup(x => x.GetByUnitIdInPeriodAsync(It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>())).ReturnsAsync([]);
+
+            List<MaintenanceUnitOverviewResponse> current = await _sut.GetCurrentAsync();
+
+            Assert.Equal(["EIK-B", "BERK-A"], current.Select(unit => unit.UnitCode).ToList());
+            Assert.Equal(running.Id, Assert.Single(current[0].Periods).Id);
+        }
+
+        [Fact]
+        public async Task GetCurrentAsync_NothingRunningOrPlanned_ReturnsEmptyList()
+        {
+            _periodRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([Period(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 5))]);
+
+            List<MaintenanceUnitOverviewResponse> current = await _sut.GetCurrentAsync();
+
+            Assert.Empty(current);
+            _unitRepository.Verify(x => x.GetAllWithDetailsAsync(), Times.Never);
+        }
+
         [Fact]
         public async Task GetOverviewAsync_UnknownUnit_ThrowsArgumentException()
         {
             await Assert.ThrowsAsync<ArgumentException>(() => _sut.GetOverviewAsync("BESTAATNIET"));
         }
+
+        private MaintenancePeriod Period(DateOnly start, DateOnly end, Guid? unitId = null) => new()
+        {
+            Id = Guid.NewGuid(),
+            AccommodationUnitId = unitId ?? _unit.Id,
+            StartDate = start,
+            EndDate = end,
+            Reason = MaintenanceReason.Maintenance,
+        };
 
         private void SetupBookings(Booking booking)
             => _bookingRepository

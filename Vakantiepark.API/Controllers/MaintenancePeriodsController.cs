@@ -23,6 +23,10 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> GetOverviewAsync([FromQuery] string accommodationUnitCode)
             => await RunAsync(() => MaintenanceService.GetOverviewAsync(accommodationUnitCode));
 
+        [HttpGet("Current")]
+        public async Task<IActionResult> GetCurrentAsync()
+            => await RunAsync(() => MaintenanceService.GetCurrentAsync());
+
         [HttpPost]
         public async Task<IActionResult> CreateAsync([FromBody] CreateMaintenancePeriodRequest request)
             => await RunAsync(() => MaintenanceService.CreateAsync(request));

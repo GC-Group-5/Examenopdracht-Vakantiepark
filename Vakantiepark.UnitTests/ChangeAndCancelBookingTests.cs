@@ -283,10 +283,11 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(BookingService.AlreadyCancelledMessage, exception.Message);
         }
 
+        // US-57: the last day of free cancellation is 31 days before arrival.
         [Fact]
-        public async Task Change_Within30DaysOfArrival_IsAllowedWhileAwaitingDeposit()
+        public async Task Change_LastFreeCancellationDay_IsAllowed()
         {
-            SetArrival(10);
+            SetArrival(31);
 
             ChangeQuoteResponse quote = await _sut.GetChangeQuoteAsync(ChangeRequest(shiftDays: 2), null);
 
@@ -294,10 +295,19 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        public async Task Change_AfterDepositIsPaid_IsRefusedAndNothingIsSaved()
+        public async Task Change_DepositPaidAndCancellingStillFree_IsSaved()
         {
-            SetArrival(10);
             _booking.Status = BookingState.Confirmed;
+
+            await _sut.ChangeAsync(ChangeRequest(shiftDays: 2), null);
+
+            _bookingRepository.Verify(x => x.TryUpdateAsync(_booking, It.IsAny<List<BookingGuest>>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Change_DayAfterFreeCancellationEnds_IsRefusedAndNothingIsSaved()
+        {
+            SetArrival(30);
 
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.ChangeAsync(ChangeRequest(shiftDays: 2), null));
 
@@ -315,6 +325,7 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal(BookingStatuses.InAfwachtingVanAanbetaling, response.Status);
             Assert.True(response.CanChange);
+            Assert.Equal(_booking.ArrivalDate.AddDays(-31), response.LastChangeDate);
         }
 
         [Fact]
@@ -362,7 +373,7 @@ namespace Vakantiepark.UnitTests
         }
 
         [Fact]
-        // A guest can no longer change a paid booking (US-50), so this goes through reception.
+        // Staff changing a booking with a paid deposit (US-14) leaves the deposit due date alone.
         public async Task ChangeByStaffAsync_DepositAlreadyPaid_KeepsTheDueDate()
         {
             DateOnly paidDueDate = Today.AddDays(-5);
@@ -410,6 +421,19 @@ namespace Vakantiepark.UnitTests
             await _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 2, unitCode: "EL6-002"), StaffUserId);
 
             Assert.Equal(_otherUnit.Id, _booking.AccommodationUnitId);
+        }
+
+        // US-55: a guest moved to another unit (for maintenance) reads in the email where he stays now.
+        [Fact]
+        public async Task ChangeByStaffAsync_ChosenUnit_EmailNamesTheNewUnitAndZone()
+        {
+            await _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 0, unitCode: "EL6-002"), StaffUserId);
+
+            _emailSender.Verify(x => x.SendAsync(
+                "jan@example.nl",
+                It.IsAny<string>(),
+                It.Is<string>(html => html.Contains("EL6-002") && html.Contains("zone Waterkant")),
+                It.Is<string>(text => text.Contains("Accommodatie:   EL6-002 (EL6-002), zone Waterkant"))), Times.Once);
         }
 
         [Fact]

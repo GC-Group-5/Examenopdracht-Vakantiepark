@@ -36,7 +36,7 @@
             </div>
         </div>
 
-        @if (message is not null)
+        @if (message is not null && messageSlotId is null)
         {
             <div class="alert @(messageIsError ? "alert-danger" : "alert-success") mt-4 mb-0" role="status">@message</div>
         }
@@ -126,6 +126,36 @@
                                 </EditForm>
                             }
 
+                            @* The answer to an action on a card shows on that card, next to the form that was used. *@
+                            @if (message is not null && messageSlotId == slot.Id)
+                            {
+                                <div class="alert @(messageIsError ? "alert-danger" : "alert-success") small mt-3 mb-0" role="status">@message</div>
+                            }
+
+                            @if (reservingSlotId == slot.Id)
+                            {
+                                @* US-23/US-33: for a guest who calls; the same rules as when the guest reserves himself. *@
+                                <EditForm Model="reservationRequest" OnValidSubmit="ReserveForGuestAsync" class="pool-capacity-form mt-3">
+                                    <DataAnnotationsValidator />
+                                    <div class="row g-2">
+                                        <div class="col-8">
+                                            <label class="form-label fw-semibold small" for="@($"booking-number-{slot.Id}")">Boekingsnummer</label>
+                                            <InputText id="@($"booking-number-{slot.Id}")" class="form-control" placeholder="Bijvoorbeeld K7M2XQ9P" @bind-Value="reservationRequest.BookingNumber" />
+                                        </div>
+                                        <div class="col-4">
+                                            <label class="form-label fw-semibold small" for="@($"people-{slot.Id}")">Personen</label>
+                                            <InputNumber id="@($"people-{slot.Id}")" class="form-control" min="1" @bind-Value="reservationRequest.NumberOfPeople" />
+                                        </div>
+                                    </div>
+                                    <ValidationMessage For="() => reservationRequest.BookingNumber" />
+                                    <ValidationMessage For="() => reservationRequest.NumberOfPeople" />
+                                    <div class="d-flex gap-2 mt-3">
+                                        <button type="submit" class="btn btn-du btn-sm" disabled="@isBusy">@(isBusy ? "Bezig met reserveren…" : "Reserveren")</button>
+                                        <button type="button" class="btn btn-du-light btn-sm" @onclick="CloseReservationForm" disabled="@isBusy">Terug</button>
+                                    </div>
+                                </EditForm>
+                            }
+
                             <div class="d-flex flex-wrap gap-2 mt-3">
                                 @if (slot.Reservations.Count > 0)
                                 {
@@ -137,9 +167,13 @@
                                 {
                                     <span class="small text-muted-du align-self-center">Nog geen reserveringen.</span>
                                 }
+                                @if (!slot.HasStarted && reservingSlotId != slot.Id)
+                                {
+                                    <button type="button" class="btn btn-du-light btn-sm ms-auto" @onclick="() => OpenReservationForm(slot)" disabled="@isBusy">Reserveren voor gast</button>
+                                }
                                 @if (isBeheerder && !slot.HasStarted && editingSlotId != slot.Id)
                                 {
-                                    <button type="button" class="btn btn-du-light btn-sm ms-auto" @onclick="() => OpenCapacityForm(slot)" disabled="@isBusy">Capaciteit wijzigen</button>
+                                    <button type="button" class="btn btn-du-light btn-sm @(reservingSlotId == slot.Id ? "ms-auto" : null)" @onclick="() => OpenCapacityForm(slot)" disabled="@isBusy">Capaciteit wijzigen</button>
                                 }
                             </div>
 
@@ -200,10 +234,13 @@
     private readonly HashSet<Guid> expandedSlotIds = [];
     private Guid? editingSlotId;
     private ChangeSwimSlotCapacityRequest capacityRequest = new ChangeSwimSlotCapacityRequest();
+    private Guid? reservingSlotId;
+    private CreateStaffSwimReservationRequest reservationRequest = new CreateStaffSwimReservationRequest();
     private Guid? confirmingReservationId;
     private bool isBusy;
     private string? message;
     private bool messageIsError;
+    private Guid? messageSlotId;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
@@ -223,6 +260,7 @@
         chosenDate = date;
         expandedSlotIds.Clear();
         CloseCapacityForm();
+        CloseReservationForm();
         confirmingReservationId = null;
         message = null;
         await LoadAsync();
@@ -256,6 +294,7 @@
     private void OpenCapacityForm(SwimManagementSlotResponse slot)
     {
         message = null;
+        CloseReservationForm();
         editingSlotId = slot.Id;
         capacityRequest = new ChangeSwimSlotCapacityRequest() { Capacity = slot.Capacity };
     }
@@ -273,7 +312,7 @@
         ApiResponse<SwimManagementSlotResponse> response = await SwimSlotService.UpdateCapacityAsync(slotId, capacityRequest);
         isBusy = false;
 
-        ShowResult(response.Succeeded, response.Message, "De capaciteit kon niet worden gewijzigd.");
+        ShowResult(response.Succeeded, response.Message, "De capaciteit kon niet worden gewijzigd.", slotId);
         if (!response.Succeeded || response.Value is null)
             return;
 
@@ -281,6 +320,37 @@
         if (index >= 0)
             slots[index] = response.Value;
         CloseCapacityForm();
+    }
+
+    private void OpenReservationForm(SwimManagementSlotResponse slot)
+    {
+        message = null;
+        CloseCapacityForm();
+        reservingSlotId = slot.Id;
+        reservationRequest = new CreateStaffSwimReservationRequest() { NumberOfPeople = 1 };
+    }
+
+    private void CloseReservationForm()
+        => reservingSlotId = null;
+
+    private async Task ReserveForGuestAsync()
+    {
+        if (reservingSlotId is not Guid slotId || slots is null)
+            return;
+
+        isBusy = true;
+        ApiResponse<SwimManagementSlotResponse> response = await SwimSlotService.ReserveForBookingNumberAsync(slotId, reservationRequest);
+        isBusy = false;
+
+        ShowResult(response.Succeeded, response.Message, "Het zwemmoment kon niet worden gereserveerd.", slotId);
+        if (!response.Succeeded || response.Value is null)
+            return;
+
+        int index = slots.FindIndex(slot => slot.Id == slotId);
+        if (index >= 0)
+            slots[index] = response.Value;
+        expandedSlotIds.Add(slotId);
+        CloseReservationForm();
     }
 
     private async Task CancelReservationAsync(Guid reservationId)
@@ -299,8 +369,9 @@
         }
     }
 
-    private void ShowResult(bool succeeded, string? text, string fallback)
+    private void ShowResult(bool succeeded, string? text, string fallback, Guid? slotId = null)
     {
+        messageSlotId = slotId;
         messageIsError = !succeeded;
         message = text ?? (succeeded ? null : fallback);
     }

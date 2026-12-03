@@ -120,10 +120,14 @@
                         {
                             <p class="text-muted-du">Je bent offline. Wijzigen en annuleren kan weer zodra je verbinding hebt.</p>
                         }
-                        else if (!booking.CanChange)
+                        else if (booking.CanChange)
+                        {
+                            <p class="text-muted-du">Je kunt je boeking zelf wijzigen tot en met @booking.LastChangeDate.ToString("d MMMM yyyy"), zolang annuleren nog kosteloos is.</p>
+                        }
+                        else
                         {
                             <p class="text-muted-du">
-                                Wil je iets wijzigen? Dat kan nu alleen via de receptie:
+                                Zelf wijzigen kon tot en met @booking.LastChangeDate.ToString("d MMMM yyyy"). Wil je nog iets wijzigen? Dat kan nu alleen via de receptie:
                                 <a href="tel:@ParkInfo.PhoneLink">@ParkInfo.Phone</a> of <a href="mailto:@ParkInfo.Email">@ParkInfo.Email</a>
                                 (@ParkInfo.ReceptionHours.ToLowerInvariant()).
                             </p>
