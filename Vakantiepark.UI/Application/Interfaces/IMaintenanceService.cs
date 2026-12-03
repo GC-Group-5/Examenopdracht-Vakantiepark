@@ -9,6 +9,7 @@ namespace Vakantiepark.UI.Application.Interfaces
     {
         Task<ApiResponse<List<AccommodationResponse>>> GetUnitsAsync();
         Task<ApiResponse<MaintenanceUnitOverviewResponse>> GetOverviewAsync(string accommodationUnitCode);
+        Task<ApiResponse<List<MaintenanceUnitOverviewResponse>>> GetCurrentAsync();
         Task<ApiResponse<MaintenancePeriodSaveResult>> CreateAsync(CreateMaintenancePeriodRequest request);
         Task<ApiResponse<MaintenancePeriodSaveResult>> UpdateAsync(Guid id, UpdateMaintenancePeriodRequest request);
         Task<ApiResponse<object>> EndAsync(Guid id);

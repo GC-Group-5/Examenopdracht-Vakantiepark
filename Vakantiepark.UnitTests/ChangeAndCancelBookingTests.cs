@@ -412,6 +412,19 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(_otherUnit.Id, _booking.AccommodationUnitId);
         }
 
+        // US-55: a guest moved to another unit (for maintenance) reads in the email where he stays now.
+        [Fact]
+        public async Task ChangeByStaffAsync_ChosenUnit_EmailNamesTheNewUnitAndZone()
+        {
+            await _sut.ChangeByStaffAsync(_booking.Id, StaffChangeRequest(shiftDays: 0, unitCode: "EL6-002"), StaffUserId);
+
+            _emailSender.Verify(x => x.SendAsync(
+                "jan@example.nl",
+                It.IsAny<string>(),
+                It.Is<string>(html => html.Contains("EL6-002") && html.Contains("zone Waterkant")),
+                It.Is<string>(text => text.Contains("Accommodatie:   EL6-002 (EL6-002), zone Waterkant"))), Times.Once);
+        }
+
         [Fact]
         public async Task ChangeByStaffAsync_ChosenUnitTaken_IsRefusedAndNothingIsSaved()
         {
