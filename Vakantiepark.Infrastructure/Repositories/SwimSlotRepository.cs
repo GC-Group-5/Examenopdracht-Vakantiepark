@@ -36,5 +36,26 @@ namespace Vakantiepark.Infrastructure.Repositories
                 return false;
             }
         }
+
+        public async Task<List<SwimSlot>> GetFromDateAsync(DateOnly date)
+            => await Set
+                .Where(x => x.Date >= date && x.DeletedAt == null)
+                .OrderBy(x => x.Date)
+                .ThenBy(x => x.StartTime)
+                .ToListAsync();
+
+        public async Task RemoveWithReservationsAsync(List<SwimSlot> slots, List<SwimReservation> reservations)
+        {
+            DateTime now = DateTime.UtcNow;
+            foreach (SwimSlot slot in slots)
+                slot.DeletedAt = now;
+
+            foreach (SwimReservation reservation in reservations)
+                reservation.DeletedAt = now;
+
+            Set.UpdateRange(slots);
+            Context.SwimReservations.UpdateRange(reservations);
+            await Context.SaveChangesAsync();
+        }
     }
 }

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Vakantiepark.Application.Extensions;
+using Vakantiepark.Application.Helpers;
 using Vakantiepark.Application.Services;
 using Vakantiepark.Application.Validations.Swimming;
 using Vakantiepark.Domain.Entities;
@@ -23,6 +23,9 @@ namespace Vakantiepark.UnitTests
         private readonly Mock<ISwimReservationRepository> _swimReservationRepository = new Mock<ISwimReservationRepository>();
         private readonly Mock<IBookingRepository> _bookingRepository = new Mock<IBookingRepository>();
         private readonly Mock<IRepository<ParkSettings>> _parkSettingsRepository = new Mock<IRepository<ParkSettings>>();
+        private readonly Mock<IRepository<PoolWeekdaySchedule>> _weekdayRepository = new Mock<IRepository<PoolWeekdaySchedule>>();
+        private readonly Mock<IRepository<PoolScheduleException>> _exceptionRepository = new Mock<IRepository<PoolScheduleException>>();
+        private List<PoolScheduleException> _exceptions = [];
         private readonly Mock<IEmailSender> _emailSender = new Mock<IEmailSender>();
         private ParkSettings _settings = TestData.CreateParkSettings();
         private readonly SwimSlotService _sut;
@@ -30,6 +33,8 @@ namespace Vakantiepark.UnitTests
         public SwimSlotServiceTests()
         {
             _parkSettingsRepository.Setup(repository => repository.GetAllAsync()).ReturnsAsync(() => [_settings]);
+            _weekdayRepository.Setup(repository => repository.GetAllAsync()).ReturnsAsync([]);
+            _exceptionRepository.Setup(repository => repository.GetAllAsync()).ReturnsAsync(() => _exceptions);
             _swimSlotRepository.Setup(repository => repository.GetByDateAsync(It.IsAny<DateOnly>())).ReturnsAsync([]);
             _swimSlotRepository.Setup(repository => repository.TryAddRangeAsync(It.IsAny<List<SwimSlot>>())).ReturnsAsync(true);
             _swimReservationRepository.Setup(repository => repository.GetReservedPlacesBySlotAsync(It.IsAny<List<Guid>>())).ReturnsAsync(new Dictionary<Guid, int>());
@@ -44,6 +49,8 @@ namespace Vakantiepark.UnitTests
                 _swimReservationRepository.Object,
                 _bookingRepository.Object,
                 _parkSettingsRepository.Object,
+                _weekdayRepository.Object,
+                _exceptionRepository.Object,
                 _emailSender.Object,
                 new FrontendSettings { BaseUrl = "https://localhost:4200" },
                 new FixedTimeProvider(UtcNow),
@@ -186,9 +193,9 @@ namespace Vakantiepark.UnitTests
         {
             Booking booking = SetBooking();
 
-            List<DateOnly> result = await _sut.GetDaysAsync(booking.Id);
+            List<SwimDayOptionResponse> result = await _sut.GetDaysAsync(booking.Id);
 
-            Assert.Equal([Today, Today.AddDays(1), Today.AddDays(2)], result);
+            Assert.Equal([Today, Today.AddDays(1), Today.AddDays(2)], result.Select(day => day.Date).ToList());
         }
 
         [Fact]
@@ -197,9 +204,9 @@ namespace Vakantiepark.UnitTests
             Booking booking = SetBooking();
             _settings = TestData.CreateParkSettings(x => x.PoolClosesAt = new TimeOnly(10, 30));
 
-            List<DateOnly> result = await _sut.GetDaysAsync(booking.Id);
+            List<SwimDayOptionResponse> result = await _sut.GetDaysAsync(booking.Id);
 
-            Assert.Equal(Today.AddDays(1), result[0]);
+            Assert.Equal(Today.AddDays(1), result[0].Date);
         }
 
         [Fact]
@@ -207,10 +214,36 @@ namespace Vakantiepark.UnitTests
         {
             ParkSettings settings = TestData.CreateParkSettings(x => x.PoolClosesAt = new TimeOnly(20, 0));
 
-            List<SwimSlot> result = settings.CreateSwimSlots(Today);
+            List<SwimSlot> result = PoolRules.From(settings, [], []).CreateSwimSlots(Today);
 
             Assert.Equal(7, result.Count);
             Assert.Equal(new TimeOnly(19, 30), result[^1].EndTime);
+        }
+
+        [Fact]
+        public async Task GetDaysAsync_PoolClosedTomorrow_ListsTheDayAsClosed()
+        {
+            Booking booking = SetBooking();
+            _exceptions = [new PoolScheduleException() { StartDate = Today.AddDays(1), EndDate = Today.AddDays(1), IsClosed = true, Reason = "Onderhoud" }];
+
+            List<SwimDayOptionResponse> result = await _sut.GetDaysAsync(booking.Id);
+
+            Assert.False(result.Single(day => day.Date == Today).IsClosed);
+            Assert.True(result.Single(day => day.Date == Today.AddDays(1)).IsClosed);
+        }
+
+        [Fact]
+        public async Task GetByDateAsync_PoolClosed_IsClosedWithReasonAndStoresNoSlots()
+        {
+            Booking booking = SetBooking();
+            _exceptions = [new PoolScheduleException() { StartDate = Today.AddDays(1), EndDate = Today.AddDays(1), IsClosed = true, Reason = "Onderhoud" }];
+
+            SwimDayResponse result = await _sut.GetByDateAsync(booking.Id, Today.AddDays(1));
+
+            Assert.True(result.IsClosed);
+            Assert.Equal("Onderhoud", result.ClosedReason);
+            Assert.Empty(result.Slots);
+            _swimSlotRepository.Verify(repository => repository.TryAddRangeAsync(It.IsAny<List<SwimSlot>>()), Times.Never);
         }
 
         // ---------- US-23: reserving ----------

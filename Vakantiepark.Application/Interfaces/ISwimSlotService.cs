@@ -4,7 +4,7 @@ namespace Vakantiepark.Application.Interfaces
 {
     public interface ISwimSlotService
     {
-        Task<List<DateOnly>> GetDaysAsync(Guid bookingId);
+        Task<List<SwimDayOptionResponse>> GetDaysAsync(Guid bookingId);
         Task<SwimDayResponse> GetByDateAsync(Guid bookingId, DateOnly date);
 
         // US-23: returns the day again, so the guest sees the new free places straight away.

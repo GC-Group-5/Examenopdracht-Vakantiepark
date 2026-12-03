@@ -6,5 +6,9 @@
         public DateOnly Date { get; set; }
         public List<SwimSlotResponse> Slots { get; set; } = [];
         public int PlacesLeftForBooking { get; set; }
+
+        // US-58: the pool is closed that day; ClosedReason is the reason the beheerder gave, when there is one.
+        public bool IsClosed { get; set; }
+        public string? ClosedReason { get; set; }
     }
 }

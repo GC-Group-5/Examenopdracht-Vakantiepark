@@ -10,6 +10,9 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
 
         Task<int> GetReservedPlacesForBookingOnAsync(Guid bookingId, DateOnly date);
 
+        // US-58: the reservations in these slots, with their slot and booking for the list and the email.
+        Task<List<SwimReservation>> GetActiveBySlotIdsAsync(List<Guid> swimSlotIds);
+
         // US-25: the reservations of these slots with their booking, for the staff overview.
         Task<List<SwimReservation>> GetBySlotIdsWithBookingAsync(List<Guid> swimSlotIds);
 

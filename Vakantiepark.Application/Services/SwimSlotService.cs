@@ -16,6 +16,7 @@ namespace Vakantiepark.Application.Services
     // US-22: a guest with an active booking sees the swim slots during his stay and how many places are left.
     // US-23: and reserves places in a slot for (part of) his party.
     // US-25: staff see per day who is coming; a beheerder changes capacities and cancels reservations.
+    // US-58: new slots follow the pool rules for that date (PoolRules); a closed day has no slots.
     public class SwimSlotService : ISwimSlotService
     {
         public const string SlotNotFoundMessage = "Dit zwemmoment bestaat niet.";
@@ -29,6 +30,8 @@ namespace Vakantiepark.Application.Services
         private readonly ISwimReservationRepository SwimReservationRepository;
         private readonly IBookingRepository BookingRepository;
         private readonly IRepository<ParkSettings> ParkSettingsRepository;
+        private readonly IRepository<PoolWeekdaySchedule> WeekdayRepository;
+        private readonly IRepository<PoolScheduleException> ExceptionRepository;
         private readonly IEmailSender EmailSender;
         private readonly FrontendSettings FrontendSettings;
         private readonly TimeProvider TimeProvider;
@@ -39,6 +42,8 @@ namespace Vakantiepark.Application.Services
             ISwimReservationRepository swimReservationRepository,
             IBookingRepository bookingRepository,
             IRepository<ParkSettings> parkSettingsRepository,
+            IRepository<PoolWeekdaySchedule> weekdayRepository,
+            IRepository<PoolScheduleException> exceptionRepository,
             IEmailSender emailSender,
             FrontendSettings frontendSettings,
             TimeProvider timeProvider,
@@ -48,24 +53,35 @@ namespace Vakantiepark.Application.Services
             SwimReservationRepository = swimReservationRepository;
             BookingRepository = bookingRepository;
             ParkSettingsRepository = parkSettingsRepository;
+            WeekdayRepository = weekdayRepository;
+            ExceptionRepository = exceptionRepository;
             EmailSender = emailSender;
             FrontendSettings = frontendSettings;
             TimeProvider = timeProvider;
             Logger = logger;
         }
 
-        // Days of the stay that still have a slot to choose; worked out from the settings, so nothing is stored yet.
-        public async Task<List<DateOnly>> GetDaysAsync(Guid bookingId)
+        // Days of the stay that still have a slot to choose; worked out from the rules, so nothing is stored yet.
+        // A closed day from today until the day before departure is listed too, so the app can show it as closed.
+        public async Task<List<SwimDayOptionResponse>> GetDaysAsync(Guid bookingId)
         {
             Booking booking = await GetBookingAsync(bookingId);
-            ParkSettings settings = await GetSettingsAsync();
+            PoolRules rules = await GetRulesAsync();
             DateTimeOffset parkNow = TimeProvider.GetParkNow();
+            DateOnly parkToday = DateOnly.FromDateTime(parkNow.DateTime);
 
-            List<DateOnly> days = [];
+            List<SwimDayOptionResponse> days = [];
             for (DateOnly date = booking.ArrivalDate; date <= booking.DepartureDate; date = date.AddDays(1))
             {
-                if (settings.CreateSwimSlots(date).Any(slot => slot.IsAvailableTo(booking, parkNow)))
-                    days.Add(date);
+                if (rules.GetDay(date).IsClosed)
+                {
+                    if (date >= parkToday && date < booking.DepartureDate)
+                        days.Add(new SwimDayOptionResponse() { Date = date, IsClosed = true });
+                }
+                else if (rules.CreateSwimSlots(date).Any(slot => slot.IsAvailableTo(booking, parkNow)))
+                {
+                    days.Add(new SwimDayOptionResponse() { Date = date });
+                }
             }
 
             return days;
@@ -217,7 +233,7 @@ namespace Vakantiepark.Application.Services
             DateTimeOffset parkNow = TimeProvider.GetParkNow();
             date.ValidateManagementDate(DateOnly.FromDateTime(parkNow.DateTime));
 
-            List<SwimSlot> slots = await GetOrCreateSlotsAsync(date);
+            List<SwimSlot> slots = await GetOrCreateSlotsAsync(await GetRulesAsync(), date);
             List<SwimReservation> reservations = await SwimReservationRepository.GetBySlotIdsWithBookingAsync(slots.Select(slot => slot.Id).ToList());
 
             return slots
@@ -280,7 +296,9 @@ namespace Vakantiepark.Application.Services
         // The places left for the booking: as many as there are guests, minus what is already reserved that day.
         private async Task<SwimDayResponse> GetDayAsync(Booking booking, DateOnly date, DateTimeOffset parkNow)
         {
-            List<SwimSlot> slots = (await GetOrCreateSlotsAsync(date))
+            PoolRules rules = await GetRulesAsync();
+            PoolDay poolDay = rules.GetDay(date);
+            List<SwimSlot> slots = (await GetOrCreateSlotsAsync(rules, date))
                 .Where(slot => slot.IsAvailableTo(booking, parkNow))
                 .ToList();
             Dictionary<Guid, int> reservedBySlot = await SwimReservationRepository.GetReservedPlacesBySlotAsync(slots.Select(slot => slot.Id).ToList());
@@ -293,16 +311,22 @@ namespace Vakantiepark.Application.Services
                     .Select(slot => slot.ToResponse(reservedBySlot.GetValueOrDefault(slot.Id)))
                     .ToList(),
                 PlacesLeftForBooking = Math.Max(booking.NumberOfGuests - reservedByBooking, 0),
+                IsClosed = poolDay.IsClosed,
+                ClosedReason = poolDay.IsClosed ? poolDay.Reason : null,
             };
         }
 
-        private async Task<List<SwimSlot>> GetOrCreateSlotsAsync(DateOnly date)
+        private async Task<List<SwimSlot>> GetOrCreateSlotsAsync(PoolRules rules, DateOnly date)
         {
             List<SwimSlot> slots = await SwimSlotRepository.GetByDateAsync(date);
             if (slots.Count > 0)
                 return slots;
 
-            List<SwimSlot> newSlots = (await GetSettingsAsync()).CreateSwimSlots(date);
+            // A closed day stores nothing, so it gets its slots once it opens again.
+            List<SwimSlot> newSlots = rules.CreateSwimSlots(date);
+            if (newSlots.Count == 0)
+                return [];
+
             if (await SwimSlotRepository.TryAddRangeAsync(newSlots))
                 return newSlots;
 
@@ -317,5 +341,8 @@ namespace Vakantiepark.Application.Services
         private async Task<ParkSettings> GetSettingsAsync()
             => (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
                 ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
+
+        private async Task<PoolRules> GetRulesAsync()
+            => PoolRules.From(await GetSettingsAsync(), await WeekdayRepository.GetAllAsync(), await ExceptionRepository.GetAllAsync());
     }
 }
