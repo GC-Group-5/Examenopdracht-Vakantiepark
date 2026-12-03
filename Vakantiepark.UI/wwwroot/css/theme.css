@@ -307,9 +307,11 @@ a {
 }
 
 .page-title {
-    font-size: clamp(3rem,7vw,6rem);
+    /* Smaller on phones and fits. */
+    font-size: clamp(2.25rem,7vw,6rem);
     line-height: .95;
     letter-spacing: -.05em;
+    overflow-wrap: break-word;
 }
 
 .page-intro {
