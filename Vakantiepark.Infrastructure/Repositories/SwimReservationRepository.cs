@@ -24,11 +24,12 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .Where(x => x.DeletedAt == null && x.BookingId == bookingId && x.SwimSlot.Date == date)
                 .SumAsync(x => x.NumberOfPeople);
 
+        // Active(): a cancelled booking keeps its reservations as history, but its guest is not emailed again.
         public async Task<List<SwimReservation>> GetActiveBySlotIdsAsync(List<Guid> swimSlotIds)
-            => await Set
+            => await Active()
                 .Include(x => x.SwimSlot)
                 .Include(x => x.Booking)
-                .Where(x => x.DeletedAt == null && swimSlotIds.Contains(x.SwimSlotId))
+                .Where(x => swimSlotIds.Contains(x.SwimSlotId))
                 .OrderBy(x => x.SwimSlot.Date)
                 .ThenBy(x => x.SwimSlot.StartTime)
                 .ToListAsync();

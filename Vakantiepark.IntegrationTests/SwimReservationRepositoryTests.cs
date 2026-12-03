@@ -90,6 +90,28 @@ namespace Vakantiepark.IntegrationTests
         }
 
         // US-25: cancelling saves only the reservation and frees its places at once.
+        // US-58: closing a day lists and emails only guests whose booking still stands.
+        [Fact]
+        public async Task GetActiveBySlotIdsAsync_CancelledBooking_IsLeftOut()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 17), capacity: 80, startTime: new TimeOnly(19, 30));
+            Booking cancelled = await CreateBookingAsync(numberOfGuests: 2);
+            Booking active = await CreateBookingAsync(numberOfGuests: 2);
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(cancelled, slot, 2));
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(active, slot, 2));
+            await using (ApplicationDBContext context = Database.CreateContext())
+            {
+                Booking stored = await context.Bookings.SingleAsync(x => x.Id == cancelled.Id);
+                stored.DeletedAt = DateTime.UtcNow;
+                await context.SaveChangesAsync();
+            }
+
+            await using ApplicationDBContext readContext = Database.CreateContext();
+            List<SwimReservation> reservations = await new SwimReservationRepository(readContext).GetActiveBySlotIdsAsync([slot.Id]);
+
+            Assert.Equal(active.Id, Assert.Single(reservations).BookingId);
+        }
+
         [Fact]
         public async Task CancelAsync_FreesThePlacesForAnotherBooking()
         {
