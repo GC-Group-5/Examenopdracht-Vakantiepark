@@ -541,6 +541,39 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.ToTable("cleanings", (string)null);
                 });
 
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.FacilityOpeningTime", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<TimeOnly?>("ClosesAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("closes_at");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<TimeOnly?>("OpensAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("opens_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_facility_opening_times");
+
+                    b.HasIndex("FacilityId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_facility_opening_times_facility_id_day");
+
+                    b.ToTable("facility_opening_times", (string)null);
+                });
+
             modelBuilder.Entity("Vakantiepark.Domain.Entities.Feature", b =>
                 {
                     b.Property<Guid>("Id")
@@ -706,10 +739,6 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("category");
 
-                    b.Property<TimeOnly?>("ClosesAt")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("closes_at");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -728,6 +757,11 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
+                    b.Property<string>("ExtraRule")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("extra_rule");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -739,10 +773,6 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("name");
-
-                    b.Property<TimeOnly?>("OpensAt")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("opens_at");
 
                     b.Property<string>("PhotoUrl")
                         .IsRequired()
@@ -1558,6 +1588,18 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.FacilityOpeningTime", b =>
+                {
+                    b.HasOne("Vakantiepark.Domain.Entities.ParkFacility", "Facility")
+                        .WithMany("OpeningTimes")
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_facility_opening_times_park_facilities_facility_id");
+
+                    b.Navigation("Facility");
+                });
+
             modelBuilder.Entity("Vakantiepark.Domain.Entities.FeatureOption", b =>
                 {
                     b.HasOne("Vakantiepark.Domain.Entities.Feature", "Feature")
@@ -1664,6 +1706,11 @@ namespace Vakantiepark.Infrastructure.Persistence.Migrations
                     b.Navigation("Accommodations");
 
                     b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("Vakantiepark.Domain.Entities.ParkFacility", b =>
+                {
+                    b.Navigation("OpeningTimes");
                 });
 
             modelBuilder.Entity("Vakantiepark.Domain.Entities.Season", b =>

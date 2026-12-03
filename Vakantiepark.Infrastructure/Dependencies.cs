@@ -38,6 +38,7 @@ namespace Vakantiepark.Infrastructure
         private static IServiceCollection RegisterRepositories(this IServiceCollection services)
         {
             services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+            services.AddScoped<IParkFacilityRepository, ParkFacilityRepository>();
             services.AddScoped<IBookingRepository, BookingRepository>();
             services.AddScoped<IAccommodationUnitRepository, AccommodationUnitRepository>();
             services.AddScoped<IAccommodationTypeRepository, AccommodationTypeRepository>();

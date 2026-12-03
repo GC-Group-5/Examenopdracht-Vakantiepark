@@ -3,6 +3,7 @@ namespace Vakantiepark.Shared.DTOs.Park
     // One item of park information in the PWA (US-20).
     public class ParkFacilityResponse
     {
+        public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
 
@@ -11,9 +12,11 @@ namespace Vakantiepark.Shared.DTOs.Park
         public string Location { get; set; } = string.Empty;
         public string PhotoUrl { get; set; } = string.Empty;
 
-        // Park time; empty for activities.
-        public TimeOnly? OpensAt { get; set; }
-        public TimeOnly? ClosesAt { get; set; }
+        // US-28: opening times per weekday, Monday first; empty for activities.
+        public List<FacilityDayResponse> Days { get; set; } = [];
+
+        // Extra line under the times, such as "keuken sluit om 21:30".
+        public string? ExtraRule { get; set; }
 
         // UTC; only for activities.
         public DateTime? StartsAt { get; set; }
