@@ -11,7 +11,7 @@ namespace Vakantiepark.Application.Validations.Swimming
 
         // US-23/US-24: reserving and moving share this limit message; only the advice at the end differs.
         public static string DailyLimitMessage(int numberOfGuests)
-            => $"Per dag kun je in totaal {numberOfGuests} plekken reserveren, zoveel personen als er op je boeking staan.";
+            => $"Per dag kun je in totaal {(numberOfGuests == 1 ? "1 plek" : $"{numberOfGuests} plekken")} reserveren, zoveel personen als er op je boeking staan.";
 
         // Fully qualified: inside Validations, "Booking" is the namespace Validations.Booking.
         public static void Validate(this CreateSwimReservationRequest request, Vakantiepark.Domain.Entities.SwimSlot slot, Vakantiepark.Domain.Entities.Booking booking, DateTimeOffset parkNow)

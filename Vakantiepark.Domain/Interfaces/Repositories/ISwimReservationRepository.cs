@@ -26,7 +26,8 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
         Task<SwimReservationResult> TryMoveAsync(SwimReservation reservation, Guid targetSwimSlotId, int maxPlacesPerDay);
 
         // US-23: checks the slot capacity and the booking's daily limit and saves in one go, so two requests
-        // at the same moment can never together go over either limit.
+        // at the same moment can never together go over either limit. A second reservation of the same booking
+        // in the same slot adds its places to the first one instead of saving a new row.
         Task<SwimReservationResult> TryReserveAsync(SwimReservation reservation, int maxPlacesPerDay);
     }
 }

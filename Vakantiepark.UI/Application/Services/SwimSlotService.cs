@@ -41,5 +41,8 @@ namespace Vakantiepark.UI.Application.Services
 
         public async Task<ApiResponse<object>> CancelReservationAsync(Guid reservationId)
             => await HttpService.DeleteAsync<object>($"/SwimManagement/Reservations/{reservationId}");
+
+        public async Task<ApiResponse<SwimManagementSlotResponse>> ReserveForBookingNumberAsync(Guid swimSlotId, CreateStaffSwimReservationRequest request)
+            => await HttpService.PostAsync<SwimManagementSlotResponse, CreateStaffSwimReservationRequest>($"/SwimManagement/{swimSlotId}/Reservations", request);
     }
 }

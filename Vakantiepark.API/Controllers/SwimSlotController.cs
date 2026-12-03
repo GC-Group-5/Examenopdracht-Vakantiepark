@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Vakantiepark.API.Extensions;
@@ -26,7 +25,7 @@ namespace Vakantiepark.API.Controllers
         [HttpGet("Days")]
         public async Task<IActionResult> GetDaysAsync()
         {
-            if (!Guid.TryParse(User.FindFirstValue(ClaimNames.BookingId), out Guid bookingId))
+            if (User.GetBookingId() is not Guid bookingId)
                 return Unauthorized(ApiResponse<List<DateOnly>>.Fail());
 
             return await RunAsync(() => SwimSlotService.GetDaysAsync(bookingId));
@@ -35,7 +34,7 @@ namespace Vakantiepark.API.Controllers
         [HttpGet]
         public async Task<IActionResult> GetByDateAsync([FromQuery] DateOnly date)
         {
-            if (!Guid.TryParse(User.FindFirstValue(ClaimNames.BookingId), out Guid bookingId))
+            if (User.GetBookingId() is not Guid bookingId)
                 return Unauthorized(ApiResponse<SwimDayResponse>.Fail());
 
             return await RunAsync(() => SwimSlotService.GetByDateAsync(bookingId, date));

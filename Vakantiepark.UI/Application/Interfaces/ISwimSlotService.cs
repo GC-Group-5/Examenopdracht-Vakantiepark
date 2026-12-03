@@ -19,5 +19,6 @@ namespace Vakantiepark.UI.Application.Interfaces
         Task<ApiResponse<List<SwimManagementSlotResponse>>> GetManagementByDateAsync(DateOnly date);
         Task<ApiResponse<SwimManagementSlotResponse>> UpdateCapacityAsync(Guid swimSlotId, ChangeSwimSlotCapacityRequest request);
         Task<ApiResponse<object>> CancelReservationAsync(Guid reservationId);
+        Task<ApiResponse<SwimManagementSlotResponse>> ReserveForBookingNumberAsync(Guid swimSlotId, CreateStaffSwimReservationRequest request);
     }
 }
