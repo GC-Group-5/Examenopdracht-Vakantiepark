@@ -23,6 +23,16 @@ namespace Vakantiepark.UI.Application.Services
         public async Task<ApiResponse<SwimDayResponse>> ReserveAsync(Guid swimSlotId, CreateSwimReservationRequest request)
             => await HttpService.PostAsync<SwimDayResponse, CreateSwimReservationRequest>($"/SwimSlot/{swimSlotId}/Reservations", request);
 
+        // US-24: the guest always acts on his own booking; the token says which one it is.
+        public async Task<ApiResponse<MySwimReservationsResponse>> GetMyReservationsAsync()
+            => await HttpService.GetAsync<MySwimReservationsResponse>("/SwimSlot/Reservations");
+
+        public async Task<ApiResponse<MySwimReservationsResponse>> CancelMyReservationAsync(Guid reservationId)
+            => await HttpService.PostAsync<MySwimReservationsResponse, object>($"/SwimSlot/Reservations/{reservationId}/Cancel", new object());
+
+        public async Task<ApiResponse<MySwimReservationsResponse>> MoveMyReservationAsync(Guid reservationId, MoveSwimReservationRequest request)
+            => await HttpService.PostAsync<MySwimReservationsResponse, MoveSwimReservationRequest>($"/SwimSlot/Reservations/{reservationId}/Move", request);
+
         public async Task<ApiResponse<List<SwimManagementSlotResponse>>> GetManagementByDateAsync(DateOnly date)
             => await HttpService.GetAsync<List<SwimManagementSlotResponse>>($"/SwimManagement?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
 
@@ -31,5 +41,8 @@ namespace Vakantiepark.UI.Application.Services
 
         public async Task<ApiResponse<object>> CancelReservationAsync(Guid reservationId)
             => await HttpService.DeleteAsync<object>($"/SwimManagement/Reservations/{reservationId}");
+
+        public async Task<ApiResponse<SwimManagementSlotResponse>> ReserveForBookingNumberAsync(Guid swimSlotId, CreateStaffSwimReservationRequest request)
+            => await HttpService.PostAsync<SwimManagementSlotResponse, CreateStaffSwimReservationRequest>($"/SwimManagement/{swimSlotId}/Reservations", request);
     }
 }

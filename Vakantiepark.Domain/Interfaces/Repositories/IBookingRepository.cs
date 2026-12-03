@@ -14,6 +14,12 @@ namespace Vakantiepark.Domain.Interfaces.Repositories
         Task<List<Guid>> GetUnitIdsWithOverlappingBookingAsync(List<Guid> unitIds, DateOnly arrivalDate, DateOnly departureDate, Guid? excludedBookingId = null);
 
         Task<List<Booking>> GetByUnitIdInPeriodAsync(Guid unitId, DateOnly startDate, DateOnly endDate);
+
+        // US-26: the active bookings of all units that overlap this period.
+        Task<List<Booking>> GetInPeriodAsync(DateOnly startDate, DateOnly endDate);
+
+        // US-26: whether the demo bookings are already there; cancelled ones count too.
+        Task<bool> HasAnyWithEmailDomainIncludingDeletedAsync(string emailDomain);
         Task<Booking?> GetByAccessTokenAsync(string accessToken);
         Task<Booking?> GetByIdWithDetailsAsync(Guid id);
         Task CancelAsync(Booking booking, decimal cancellationFee);

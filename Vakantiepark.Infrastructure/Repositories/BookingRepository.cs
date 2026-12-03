@@ -55,6 +55,15 @@ namespace Vakantiepark.Infrastructure.Repositories
                 .OrderBy(x => x.ArrivalDate)
                 .ToListAsync();
 
+        public async Task<List<Booking>> GetInPeriodAsync(DateOnly startDate, DateOnly endDate)
+            => await Set
+                .AsNoTracking()
+                .Where(x => x.DeletedAt == null && x.ArrivalDate < endDate && x.DepartureDate > startDate)
+                .ToListAsync();
+
+        public async Task<bool> HasAnyWithEmailDomainIncludingDeletedAsync(string emailDomain)
+            => await Set.AnyAsync(x => x.Email.EndsWith("@" + emailDomain));
+
         public async Task<Booking?> GetByAccessTokenAsync(string accessToken)
             => await WithDetails()
                 .SingleOrDefaultAsync(x => x.AccessToken == accessToken);

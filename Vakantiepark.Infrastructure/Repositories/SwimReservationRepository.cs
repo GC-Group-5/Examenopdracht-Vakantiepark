@@ -56,6 +56,43 @@ namespace Vakantiepark.Infrastructure.Repositories
             await Context.SaveChangesAsync();
         }
 
+        public async Task<List<SwimReservation>> GetByBookingWithSlotAsync(Guid bookingId)
+            => await Active()
+                .AsNoTracking()
+                .Where(x => x.BookingId == bookingId)
+                .Include(x => x.SwimSlot)
+                .OrderBy(x => x.SwimSlot.Date)
+                .ThenBy(x => x.SwimSlot.StartTime)
+                .ToListAsync();
+
+        // The guest keeps his own places while moving, so the target day's limit counts the moving
+        // reservation only when it lands on a different day.
+        public async Task<SwimReservationResult> TryMoveAsync(SwimReservation reservation, Guid targetSwimSlotId, int maxPlacesPerDay)
+        {
+            await using IDbContextTransaction transaction = await Context.Database.BeginTransactionAsync();
+
+            // Same lock order as TryReserveAsync: booking first, slot second, so two moves never deadlock.
+            await Context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM bookings WHERE id = {reservation.BookingId} FOR UPDATE");
+            await Context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM swim_slots WHERE id = {targetSwimSlotId} FOR UPDATE");
+
+            SwimSlot target = await Context.SwimSlots.SingleAsync(x => x.Id == targetSwimSlotId);
+            int reservedInTarget = await Active()
+                .Where(x => x.SwimSlotId == target.Id)
+                .SumAsync(x => x.NumberOfPeople);
+            if (reservedInTarget + reservation.NumberOfPeople > target.Capacity)
+                return SwimReservationResult.SlotFull;
+
+            if (reservation.SwimSlot.Date != target.Date
+                && await GetReservedPlacesForBookingOnAsync(reservation.BookingId, target.Date) + reservation.NumberOfPeople > maxPlacesPerDay)
+                return SwimReservationResult.DailyLimitReached;
+
+            reservation.SwimSlotId = target.Id;
+            reservation.UpdatedAt = DateTime.UtcNow;
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return SwimReservationResult.Moved;
+        }
+
         public async Task<SwimReservationResult> TryReserveAsync(SwimReservation reservation, int maxPlacesPerDay)
         {
             await using IDbContextTransaction transaction = await Context.Database.BeginTransactionAsync();
@@ -75,9 +112,19 @@ namespace Vakantiepark.Infrastructure.Repositories
             if (await GetReservedPlacesForBookingOnAsync(reservation.BookingId, slot.Date) + reservation.NumberOfPeople > maxPlacesPerDay)
                 return SwimReservationResult.DailyLimitReached;
 
-            reservation.CreatedAt = DateTime.UtcNow;
-            Set.Add(reservation);
-            await Context.SaveChangesAsync();
+            // A booking has one reservation per slot, so the overview shows the guest once with all his places.
+            SwimReservation? existing = await Set
+                .SingleOrDefaultAsync(x => x.DeletedAt == null && x.BookingId == reservation.BookingId && x.SwimSlotId == slot.Id);
+            if (existing is null)
+            {
+                await AddAsync(reservation);
+            }
+            else
+            {
+                existing.NumberOfPeople += reservation.NumberOfPeople;
+                await UpdateAsync(existing);
+            }
+
             await transaction.CommitAsync();
             return SwimReservationResult.Reserved;
         }

@@ -403,6 +403,9 @@ Every list that can grow (reservations, and later day overviews, occupancy, user
 - **Never edit a migration that is already on `main`.** Add a new one.
 - Seed data goes through `UseSeeding` and `{Entity}Seeder` extensions; seeders must be idempotent
   (check before inserting).
+- The demo bookings (US-26) are the one exception: they need the price rules, so `DemoDataService` in
+  Application creates them, called from `Program.cs` in Development only. It runs once (the demo guests
+  share the email domain `gast.example`) and never plans a stay over a booking that is already there.
 
 ---
 

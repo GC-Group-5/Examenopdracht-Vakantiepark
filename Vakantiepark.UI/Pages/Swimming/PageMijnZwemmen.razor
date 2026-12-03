@@ -1,0 +1,381 @@
+@page "/zwemmen/mijn"
+@using Vakantiepark.Shared.DTOs.Swimming
+@implements IDisposable
+@inject ISwimSlotService SwimSlotService
+@inject OfflineStorage OfflineStorage
+@inject ConnectionState ConnectionState
+
+<PageTitle>Mijn zwembadreserveringen | Vakantiepark D'r op Uut</PageTitle>
+
+<section class="page-head">
+    <div class="container">
+        <div class="eyebrow">Zwembad</div>
+        <h1 class="page-title mt-2">Mijn zwembadreserveringen</h1>
+        <p class="page-intro mt-3 mb-0">Bekijk welke zwemmomenten je hebt. Zolang het kan, annuleer of verplaats je ze zelf; de plek komt dan meteen vrij voor andere gasten.</p>
+    </div>
+</section>
+
+<section class="section-pad">
+    <div class="container">
+        @if (!isGuest)
+        {
+            <div class="detail-meta-card">
+                <p class="mb-3">Log in met je boekingsnummer en e-mailadres om je zwembadreserveringen te zien.</p>
+                <a class="btn btn-du" href="mijn-boeking">Naar Mijn boeking</a>
+            </div>
+        }
+        else
+        {
+            @if (savedAt is not null)
+            {
+                <div class="alert alert-warning" role="status">Offline, laatst bijgewerkt op @savedAt.Value.ToLocalTime().ToString(DateFormats.DateAndTime).</div>
+            }
+            @if (actionError is not null)
+            {
+                <div class="alert alert-danger" role="alert">@actionError</div>
+            }
+            @if (successMessage is not null)
+            {
+                <div class="alert alert-success" role="status">@successMessage</div>
+            }
+
+            <LoadState TValue="MySwimReservationsResponse" Value="reservations" ErrorMessage="@listError"
+                       IsEmpty="value => value.Upcoming.Count == 0 && value.Past.Count == 0" Context="mine"
+                       EmptyMessage="Je hebt nog geen zwembadreserveringen. Kies een moment bij Zwemmen." LoadingText="Je reserveringen worden opgehaald…">
+
+                <h2 class="h5 mt-2 mb-3">Komende reserveringen</h2>
+                @foreach (MySwimReservationResponse item in mine.Upcoming)
+                {
+                    <div class="info-block h-auto d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="fw-semibold">@item.Date.ToString(DateFormats.DayAndDate)</div>
+                            <div class="text-muted-du small">@item.StartTime.ToString(DateFormats.Time) – @item.EndTime.ToString(DateFormats.Time) · @PeopleLabel(item.NumberOfPeople)</div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (!item.CanCancel)
+                            {
+                                <span class="badge rounded-pill text-bg-secondary">Te laat om te wijzigen</span>
+                            }
+                            else if (IsOffline)
+                            {
+                                <span class="small text-muted-du">Verplaatsen en annuleren kan weer zodra je verbinding hebt.</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-du" @onclick="() => StartMoveAsync(item)" disabled="@isBusy">Verplaatsen</button>
+                                <button type="button" class="btn btn-du-light text-danger" @onclick="() => AskToCancel(item)" disabled="@isBusy">Annuleren</button>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if (mine.Past.Count > 0)
+                {
+                    <h2 class="h5 mt-4 mb-3">Afgelopen</h2>
+                    @foreach (MySwimReservationResponse item in mine.Past)
+                    {
+                        <div class="info-block h-auto d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3 text-muted-du">
+                            <div>
+                                <div class="fw-semibold">@item.Date.ToString(DateFormats.DayAndDate)</div>
+                                <div class="small">@item.StartTime.ToString(DateFormats.Time) – @item.EndTime.ToString(DateFormats.Time) · @PeopleLabel(item.NumberOfPeople)</div>
+                            </div>
+                            <span class="badge rounded-pill text-bg-secondary">Afgelopen</span>
+                        </div>
+                    }
+                }
+            </LoadState>
+
+            @if (!IsOffline)
+            {
+                <div class="mt-4">
+                    <a class="btn btn-du-light" href="zwemmen">Kies een extra zwemmoment</a>
+                </div>
+            }
+
+            @* US-24: one step to another moment: pick a day, pick a time, confirm the move. *@
+            @if (movingReservation is MySwimReservationResponse moving)
+            {
+                <div class="detail-meta-card mt-4">
+                    <h2 class="h5 mb-1">Verplaatsen van @moving.Date.ToString(DateFormats.DayAndDate) @moving.StartTime.ToString(DateFormats.Time)</h2>
+                    <p class="text-muted-du small mb-3">Kies een ander moment tijdens je verblijf met plek voor @PeopleLabel(moving.NumberOfPeople).</p>
+
+                    @if (moveDays is { Count: > 0 })
+                    {
+                        <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Kies een dag">
+                            @foreach (DateOnly day in moveDays)
+                            {
+                                <button type="button" class="btn @(day == moveDay ? "btn-du" : "btn-du-light")" aria-pressed="@(day == moveDay)" @onclick="() => SelectMoveDayAsync(day)" disabled="@isBusy">
+                                    @day.ToString("ddd d MMM")
+                                </button>
+                            }
+                        </div>
+
+                        <LoadState TValue="SwimDayResponse" Value="moveDayResponse" ErrorMessage="@moveSlotsError"
+                                   IsEmpty="value => value.Slots.Count == 0" Context="daySlots"
+                                   EmptyMessage="Op deze dag zijn geen zwemmomenten meer." LoadingText="De zwemmomenten worden opgehaald…">
+                            <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Kies een tijd">
+                                @foreach (SwimSlotResponse slot in daySlots.Slots)
+                                {
+                                    bool isCurrent = slot.Id == moving.SwimSlotId;
+                                    <button type="button" class="btn @(slot.Id == selectedMoveSlotId ? "btn-du" : "btn-du-light")"
+                                            disabled="@(isCurrent || slot.IsFull || isBusy)" aria-pressed="@(slot.Id == selectedMoveSlotId)"
+                                            @onclick="() => selectedMoveSlotId = slot.Id">
+                                        @slot.StartTime.ToString(DateFormats.Time) – @slot.EndTime.ToString(DateFormats.Time)
+                                        @if (isCurrent)
+                                        {
+                                            <span class="badge rounded-pill text-bg-secondary ms-2">Huidig</span>
+                                        }
+                                        else if (slot.IsFull)
+                                        {
+                                            <span class="badge rounded-pill text-bg-secondary ms-2">Vol</span>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                        </LoadState>
+                    }
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-du-light" @onclick="CloseMove" disabled="@isBusy">Terug</button>
+                        <button type="button" class="btn btn-du" @onclick="ConfirmMoveAsync" disabled="@(isBusy || selectedMoveSlotId is null)">
+                            @(isBusy ? "Bezig met verplaatsen…" : "Verplaatsing bevestigen")
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@if (pendingCancel is MySwimReservationResponse cancelling)
+{
+    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="cancel-swim-title"
+         @onkeydown="OnModalKey">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="cancel-swim-title" class="modal-title h5">Annuleren?</h2>
+                    <button type="button" class="btn-close" aria-label="Sluiten" @onclick="CancelCancel" disabled="@isBusy"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Weet je zeker dat je je zwemmoment van <strong>@cancelling.Date.ToString(DateFormats.DayAndDate)</strong> om <strong>@cancelling.StartTime.ToString(DateFormats.Time)</strong> wilt annuleren?</p>
+                    <p class="mb-0 text-muted-du">De plekken voor @PeopleLabel(cancelling.NumberOfPeople) zijn meteen weer vrij voor andere gasten.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-du-light" @onclick="CancelCancel" disabled="@isBusy">Terug</button>
+                    <button type="button" id="confirm-cancel-swim" class="btn btn-du-light text-danger" @ref=confirmButton @onclick="ConfirmCancelAsync" disabled="@isBusy">
+                        @(isBusy ? "Bezig…" : "Ja, annuleren")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop show"></div>
+}
+
+@code {
+    private const string LoadFailedMessage = "Je zwembadreserveringen konden niet worden opgehaald. Probeer het opnieuw.";
+
+    // US-21: Mijn boeking removes it on logout, so the next guest on this phone never sees these reservations.
+    public const string OfflineKey = "mijn-zwemmen";
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    private bool isGuest;
+    private MySwimReservationsResponse? reservations;
+    private string? listError;
+    private string? actionError;
+    private string? successMessage;
+    private bool isBusy;
+
+    // US-21: set when the page shows the reservations as they were last loaded on this phone.
+    private DateTime? savedAt;
+
+    private MySwimReservationResponse? pendingCancel;
+    private ElementReference confirmButton;
+    private bool modalFocused;
+
+    private MySwimReservationResponse? movingReservation;
+    private List<DateOnly>? moveDays;
+    private DateOnly moveDay;
+    private SwimDayResponse? moveDayResponse;
+    private string? moveSlotsError;
+    private Guid? selectedMoveSlotId;
+
+    // Cancelling and moving need the server, so they wait until the connection is back.
+    private bool IsOffline => !ConnectionState.IsOnline || savedAt is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ConnectionState.Changed += OnConnectionChanged;
+
+        AuthenticationState state = await AuthenticationState;
+        isGuest = state.User.IsInRole(Roles.Gast);
+        if (!isGuest)
+            return;
+
+        await RefreshAsync();
+    }
+
+    // The stored copy is only shown when the server cannot be reached, as on Mijn boeking (US-21).
+    private async Task RefreshAsync()
+    {
+        ApiResponse<MySwimReservationsResponse> response = await SwimSlotService.GetMyReservationsAsync();
+        SavedValue<MySwimReservationsResponse>? saved = response.Succeeded || ConnectionState.IsOnline
+            ? null
+            : await OfflineStorage.GetAsync<MySwimReservationsResponse>(OfflineKey);
+
+        if (saved is not null)
+        {
+            reservations = saved.Value;
+            listError = null;
+            savedAt = saved.SavedAt;
+            return;
+        }
+
+        savedAt = null;
+        reservations = response.Succeeded ? response.Value : null;
+        listError = response.Succeeded ? null : response.Message ?? LoadFailedMessage;
+        await KeepForOfflineAsync();
+    }
+
+    private async Task KeepForOfflineAsync()
+    {
+        if (reservations is not null)
+            await OfflineStorage.SaveAsync(OfflineKey, reservations);
+    }
+
+    // Back online: fetch the reservations again. Going offline closes an open move or cancellation.
+    private void OnConnectionChanged()
+    {
+        InvokeAsync(async () =>
+        {
+            if (ConnectionState.IsOnline && isGuest)
+                await RefreshAsync();
+            else
+            {
+                CloseMove();
+                CancelCancel();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+        => ConnectionState.Changed -= OnConnectionChanged;
+
+    private void AskToCancel(MySwimReservationResponse item)
+    {
+        actionError = null;
+        successMessage = null;
+        pendingCancel = item;
+    }
+
+    private void CancelCancel()
+    {
+        pendingCancel = null;
+        modalFocused = false;
+    }
+
+    private async Task ConfirmCancelAsync()
+    {
+        if (pendingCancel is not MySwimReservationResponse item)
+            return;
+
+        isBusy = true;
+        ApiResponse<MySwimReservationsResponse> response = await SwimSlotService.CancelMyReservationAsync(item.Id);
+        isBusy = false;
+        pendingCancel = null;
+        modalFocused = false;
+
+        if (!response.Succeeded || response.Value is null)
+        {
+            actionError = response.Message ?? "Annuleren is niet gelukt. Probeer het opnieuw.";
+            return;
+        }
+
+        reservations = response.Value;
+        await KeepForOfflineAsync();
+        successMessage = "Je reservering is geannuleerd. De plek is meteen weer vrij voor andere gasten.";
+    }
+
+    // Escape closes the popup, as it does in a Bootstrap dialog. The dialog takes focus when it
+    // opens, so keyboard users land straight on the confirmation buttons.
+    private void OnModalKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape" && !isBusy)
+            CancelCancel();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pendingCancel is not null && !modalFocused)
+        {
+            await confirmButton.FocusAsync();
+            modalFocused = true;
+        }
+    }
+
+    private async Task StartMoveAsync(MySwimReservationResponse item)
+    {
+        actionError = null;
+        successMessage = null;
+        selectedMoveSlotId = null;
+        moveDayResponse = null;
+        moveSlotsError = null;
+        movingReservation = item;
+
+        moveDays ??= (await SwimSlotService.GetDaysAsync()).Value ?? [];
+        if (moveDays.Count == 0)
+        {
+            actionError = "Er zijn geen zwemmomenten meer tijdens je verblijf.";
+            return;
+        }
+
+        await SelectMoveDayAsync(moveDays[0]);
+    }
+
+    private async Task SelectMoveDayAsync(DateOnly day)
+    {
+        moveDay = day;
+        selectedMoveSlotId = null;
+        moveSlotsError = null;
+
+        ApiResponse<SwimDayResponse> response = await SwimSlotService.GetByDateAsync(day);
+        moveDayResponse = response.Succeeded ? response.Value : null;
+        moveSlotsError = response.Succeeded ? null : response.Message ?? LoadFailedMessage;
+    }
+
+    private void CloseMove()
+    {
+        movingReservation = null;
+        selectedMoveSlotId = null;
+        moveDayResponse = null;
+    }
+
+    private async Task ConfirmMoveAsync()
+    {
+        if (movingReservation is not MySwimReservationResponse item || selectedMoveSlotId is not Guid targetSlotId)
+            return;
+
+        isBusy = true;
+        ApiResponse<MySwimReservationsResponse> response = await SwimSlotService.MoveMyReservationAsync(item.Id, new MoveSwimReservationRequest { TargetSwimSlotId = targetSlotId });
+        isBusy = false;
+
+        if (!response.Succeeded || response.Value is null)
+        {
+            actionError = response.Message ?? "Verplaatsen is niet gelukt. Probeer het opnieuw.";
+            return;
+        }
+
+        reservations = response.Value;
+        await KeepForOfflineAsync();
+        CloseMove();
+        successMessage = "Je zwemmoment is verplaatst.";
+    }
+
+    private static string PeopleLabel(int numberOfPeople)
+        => numberOfPeople == 1 ? "1 persoon" : $"{numberOfPeople} personen";
+}

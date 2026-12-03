@@ -110,6 +110,106 @@ namespace Vakantiepark.IntegrationTests
             Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(second, slot, 4));
         }
 
+        // US-24: two guests move into the last places of a block at the same moment.
+        [Fact]
+        public async Task TryMoveAsync_TwoGuestsMoveIntoTheLastPlacesAtTheSameTime_ExactlyOneSucceeds()
+        {
+            DateOnly date = new DateOnly(2027, 7, 15);
+            SwimSlot morning = await CreateSlotAsync(date, capacity: 80, startTime: new TimeOnly(9, 0));
+            SwimSlot afternoon = await CreateSlotAsync(date, capacity: 4, startTime: new TimeOnly(15, 0));
+            Booking first = await CreateBookingAsync(numberOfGuests: 4);
+            Booking second = await CreateBookingAsync(numberOfGuests: 4);
+            Guid firstReservation = await CreateReservationAsync(first, morning, 3);
+            Guid secondReservation = await CreateReservationAsync(second, morning, 3);
+
+            SwimReservationResult[] results = await Task.WhenAll(
+                MoveAsync(firstReservation, afternoon, first.NumberOfGuests),
+                MoveAsync(secondReservation, afternoon, second.NumberOfGuests));
+
+            Assert.Equal(1, results.Count(result => result == SwimReservationResult.Moved));
+            Assert.Equal(1, results.Count(result => result == SwimReservationResult.SlotFull));
+            Assert.Equal(3, await ReservedInSlotAsync(afternoon));
+            Assert.Equal(3, await ReservedInSlotAsync(morning));
+        }
+
+        // US-24: moving within the same day keeps the guest's own places; they do not count twice.
+        [Fact]
+        public async Task TryMoveAsync_SameDay_DoesNotCountItsOwnPlacesTwice()
+        {
+            DateOnly date = new DateOnly(2027, 7, 12);
+            SwimSlot morning = await CreateSlotAsync(date, capacity: 80, startTime: new TimeOnly(9, 0));
+            SwimSlot afternoon = await CreateSlotAsync(date, capacity: 80, startTime: new TimeOnly(15, 0));
+            Booking booking = await CreateBookingAsync(numberOfGuests: 4);
+            Guid reservation = await CreateReservationAsync(booking, morning, 4);
+
+            SwimReservationResult result = await MoveAsync(reservation, afternoon, booking.NumberOfGuests);
+
+            Assert.Equal(SwimReservationResult.Moved, result);
+            Assert.Equal(0, await ReservedInSlotAsync(morning));
+            Assert.Equal(4, await ReservedInSlotAsync(afternoon));
+        }
+
+        // #146: the reception adding places for a guest who already reserved shows him once in the overview.
+        [Fact]
+        public async Task TryReserveAsync_SameBookingInTheSameSlotAgain_AddsThePlacesToTheExistingReservation()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 16), capacity: 80, startTime: new TimeOnly(18, 0));
+            Booking booking = await CreateBookingAsync(numberOfGuests: 4);
+
+            SwimReservationResult first = await ReserveAsync(booking, slot, 2);
+            SwimReservationResult second = await ReserveAsync(booking, slot, 1);
+
+            Assert.Equal(SwimReservationResult.Reserved, first);
+            Assert.Equal(SwimReservationResult.Reserved, second);
+            await using ApplicationDBContext context = Database.CreateContext();
+            SwimReservation reservation = await context.SwimReservations.SingleAsync(x => x.SwimSlotId == slot.Id);
+            Assert.Equal(3, reservation.NumberOfPeople);
+            Assert.NotNull(reservation.UpdatedAt);
+        }
+
+        // US-24: moving to another day counts against that day's limit, and nothing changes when it is refused.
+        [Fact]
+        public async Task TryMoveAsync_AnotherDayAlreadyFull_DailyLimitReachedAndNothingMoves()
+        {
+            SwimSlot monday = await CreateSlotAsync(new DateOnly(2027, 7, 13), capacity: 80, startTime: new TimeOnly(12, 0));
+            SwimSlot tuesday = await CreateSlotAsync(new DateOnly(2027, 7, 14), capacity: 80, startTime: new TimeOnly(12, 0));
+            SwimSlot tuesdayAfternoon = await CreateSlotAsync(new DateOnly(2027, 7, 14), capacity: 80, startTime: new TimeOnly(13, 30));
+            Booking booking = await CreateBookingAsync(numberOfGuests: 4);
+            Guid reservation = await CreateReservationAsync(booking, monday, 2);
+            await CreateReservationAsync(booking, tuesday, 3);
+
+            SwimReservationResult result = await MoveAsync(reservation, tuesdayAfternoon, booking.NumberOfGuests);
+
+            Assert.Equal(SwimReservationResult.DailyLimitReached, result);
+            Assert.Equal(2, await ReservedInSlotAsync(monday));
+            Assert.Equal(0, await ReservedInSlotAsync(tuesdayAfternoon));
+        }
+
+        private async Task<Guid> CreateReservationAsync(Booking booking, SwimSlot slot, int numberOfPeople)
+        {
+            await using ApplicationDBContext context = Database.CreateContext();
+            SwimReservation reservation = new SwimReservation()
+            {
+                Id = Guid.NewGuid(),
+                BookingId = booking.Id,
+                SwimSlotId = slot.Id,
+                NumberOfPeople = numberOfPeople,
+            };
+
+            Assert.Equal(SwimReservationResult.Reserved, await new SwimReservationRepository(context).TryReserveAsync(reservation, booking.NumberOfGuests));
+            return reservation.Id;
+        }
+
+        // A new context, like a separate request; the reservation is loaded the way the service does.
+        private async Task<SwimReservationResult> MoveAsync(Guid reservationId, SwimSlot target, int maxPlacesPerDay)
+        {
+            await using ApplicationDBContext context = Database.CreateContext();
+            SwimReservationRepository repository = new SwimReservationRepository(context);
+            SwimReservation reservation = (await repository.GetByIdWithDetailsAsync(reservationId))!;
+
+            return await repository.TryMoveAsync(reservation, target.Id, maxPlacesPerDay);
+        }
+
         // Every call is a new context, just like two separate requests.
         private async Task<SwimReservationResult[]> ReserveAtTheSameTimeAsync(params (Booking Booking, SwimSlot Slot, int NumberOfPeople)[] requests)
             => await Task.WhenAll(requests.Select(request => ReserveAsync(request.Booking, request.Slot, request.NumberOfPeople)));
