@@ -85,13 +85,6 @@
                 }
             </LoadState>
 
-            @if (!IsOffline)
-            {
-                <div class="mt-4">
-                    <a class="btn btn-du-light" href="zwemmen">Kies een extra zwemmoment</a>
-                </div>
-            }
-
             @* US-24: one step to another moment: pick a day, pick a time, confirm the move. *@
             @if (movingReservation is MySwimReservationResponse moving)
             {
