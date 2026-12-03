@@ -30,6 +30,8 @@ namespace Vakantiepark.Infrastructure.Persistence
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<SwimSlot> SwimSlots => Set<SwimSlot>();
         public DbSet<SwimReservation> SwimReservations => Set<SwimReservation>();
+        public DbSet<PoolWeekdaySchedule> PoolWeekdaySchedules => Set<PoolWeekdaySchedule>();
+        public DbSet<PoolScheduleException> PoolScheduleExceptions => Set<PoolScheduleException>();
 
         public ApplicationDBContext(DbContextOptions<ApplicationDBContext> options)
             : base(options) { }
@@ -62,6 +64,8 @@ namespace Vakantiepark.Infrastructure.Persistence
             builder.Entity<Payment>(options => options.Configure());
             builder.Entity<SwimSlot>(options => options.Configure());
             builder.Entity<SwimReservation>(options => options.Configure());
+            builder.Entity<PoolWeekdaySchedule>(options => options.Configure());
+            builder.Entity<PoolScheduleException>(options => options.Configure());
         }
     }
 }

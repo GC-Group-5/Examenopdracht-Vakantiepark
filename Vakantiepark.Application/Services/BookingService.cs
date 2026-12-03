@@ -491,7 +491,7 @@ namespace Vakantiepark.Application.Services
             Booking booking = await FindOwnBookingAsync(request.Token, guestBookingId);
             ParkSettings settings = await GetParkSettingsAsync();
 
-            if (!CancellationPolicy.CanChange(booking))
+            if (!CancellationPolicy.CanChange(booking, settings, TimeProvider.GetToday()))
                 throw new ArgumentException(CannotChangeMessage);
 
             return await PlanChangeAsync(booking, settings, request, booking.AccommodationUnit.Type, chosenUnitCode: null);
@@ -585,7 +585,8 @@ namespace Vakantiepark.Application.Services
         {
             MyBookingResponse response = booking.ToMyBookingResponse(BookingStatus.Get(booking, TimeProvider.GetToday()));
             response.CanCancel = CancellationPolicy.CanCancel(booking, TimeProvider.GetToday());
-            response.CanChange = CancellationPolicy.CanChange(booking);
+            response.CanChange = CancellationPolicy.CanChange(booking, settings, TimeProvider.GetToday());
+            response.LastChangeDate = CancellationPolicy.LastFreeCancellationDate(booking, settings);
             response.CancellationFee = booking.CancellationFee;
             response.BankAccountNumber = settings.BankAccountNumber;
             response.BankAccountName = settings.BankAccountName;

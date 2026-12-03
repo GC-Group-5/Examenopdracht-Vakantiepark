@@ -90,6 +90,28 @@ namespace Vakantiepark.IntegrationTests
         }
 
         // US-25: cancelling saves only the reservation and frees its places at once.
+        // US-58: closing a day lists and emails only guests whose booking still stands.
+        [Fact]
+        public async Task GetActiveBySlotIdsAsync_CancelledBooking_IsLeftOut()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 17), capacity: 80, startTime: new TimeOnly(19, 30));
+            Booking cancelled = await CreateBookingAsync(numberOfGuests: 2);
+            Booking active = await CreateBookingAsync(numberOfGuests: 2);
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(cancelled, slot, 2));
+            Assert.Equal(SwimReservationResult.Reserved, await ReserveAsync(active, slot, 2));
+            await using (ApplicationDBContext context = Database.CreateContext())
+            {
+                Booking stored = await context.Bookings.SingleAsync(x => x.Id == cancelled.Id);
+                stored.DeletedAt = DateTime.UtcNow;
+                await context.SaveChangesAsync();
+            }
+
+            await using ApplicationDBContext readContext = Database.CreateContext();
+            List<SwimReservation> reservations = await new SwimReservationRepository(readContext).GetActiveBySlotIdsAsync([slot.Id]);
+
+            Assert.Equal(active.Id, Assert.Single(reservations).BookingId);
+        }
+
         [Fact]
         public async Task CancelAsync_FreesThePlacesForAnotherBooking()
         {
@@ -147,6 +169,24 @@ namespace Vakantiepark.IntegrationTests
             Assert.Equal(SwimReservationResult.Moved, result);
             Assert.Equal(0, await ReservedInSlotAsync(morning));
             Assert.Equal(4, await ReservedInSlotAsync(afternoon));
+        }
+
+        // #146: the reception adding places for a guest who already reserved shows him once in the overview.
+        [Fact]
+        public async Task TryReserveAsync_SameBookingInTheSameSlotAgain_AddsThePlacesToTheExistingReservation()
+        {
+            SwimSlot slot = await CreateSlotAsync(new DateOnly(2027, 7, 16), capacity: 80, startTime: new TimeOnly(18, 0));
+            Booking booking = await CreateBookingAsync(numberOfGuests: 4);
+
+            SwimReservationResult first = await ReserveAsync(booking, slot, 2);
+            SwimReservationResult second = await ReserveAsync(booking, slot, 1);
+
+            Assert.Equal(SwimReservationResult.Reserved, first);
+            Assert.Equal(SwimReservationResult.Reserved, second);
+            await using ApplicationDBContext context = Database.CreateContext();
+            SwimReservation reservation = await context.SwimReservations.SingleAsync(x => x.SwimSlotId == slot.Id);
+            Assert.Equal(3, reservation.NumberOfPeople);
+            Assert.NotNull(reservation.UpdatedAt);
         }
 
         // US-24: moving to another day counts against that day's limit, and nothing changes when it is refused.

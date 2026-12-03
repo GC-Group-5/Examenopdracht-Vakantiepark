@@ -1,5 +1,6 @@
 using Vakantiepark.Shared.DTOs;
 using Vakantiepark.Shared.DTOs.Park;
+using Vakantiepark.Shared.DTOs.Swimming;
 using Vakantiepark.UI.Application.Interfaces;
 
 namespace Vakantiepark.UI.Application.Services
@@ -33,5 +34,20 @@ namespace Vakantiepark.UI.Application.Services
 
         public async Task<ApiResponse<object>> UpdateTypePricesAsync(string slug, UpdateTypePricesRequest request)
             => await HttpService.PutAsync<object, UpdateTypePricesRequest>($"/ParkSettings/Prices/{slug}", request);
+
+        public async Task<ApiResponse<PoolSettingsResponse>> GetPoolAsync()
+            => await HttpService.GetAsync<PoolSettingsResponse>("/ParkSettings/Pool");
+
+        public async Task<ApiResponse<PoolChangeResponse>> UpdatePoolStandardAsync(SavePoolStandardRequest request)
+            => await HttpService.PutAsync<PoolChangeResponse, SavePoolStandardRequest>("/ParkSettings/Pool", request);
+
+        public async Task<ApiResponse<PoolChangeResponse>> UpdatePoolWeekdaysAsync(SavePoolWeekdaysRequest request)
+            => await HttpService.PutAsync<PoolChangeResponse, SavePoolWeekdaysRequest>("/ParkSettings/Pool/Weekdays", request);
+
+        public async Task<ApiResponse<PoolChangeResponse>> AddPoolExceptionAsync(SavePoolExceptionRequest request)
+            => await HttpService.PostAsync<PoolChangeResponse, SavePoolExceptionRequest>("/ParkSettings/Pool/Exceptions", request);
+
+        public async Task<ApiResponse<PoolChangeResponse>> DeletePoolExceptionAsync(Guid id, bool confirm)
+            => await HttpService.DeleteAsync<PoolChangeResponse>($"/ParkSettings/Pool/Exceptions/{id}?confirm={confirm.ToString().ToLowerInvariant()}");
     }
 }

@@ -1,0 +1,13 @@
+Vakantiepark D'r op Uut
+
+Je zwemmoment is geannuleerd, {{Name}}
+
+De tijden van het zwembad zijn gewijzigd. Daardoor gaat dit zwemmoment niet door.
+
+GEANNULEERD ZWEMMOMENT
+{{Date}}, {{Time}}
+Voor {{NumberOfPeople}} · boeking {{BookingNumber}}
+Reden: {{Reason}}
+
+Kies in de app een ander zwemmoment. Je plekken voor die dag zijn weer vrij:
+{{SwimUrl}}
