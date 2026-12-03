@@ -84,6 +84,7 @@ namespace Vakantiepark.Application.Services
             List<Accommodation> inServiceUnits = await AccommodationUnitRepository.GetInServiceUnitsAsync(type.Slug, arrivalDate, departureDate);
             int maxPets = GetMaximumPets(inServiceUnits);
             CreateBookingRequestValidation.ValidatePetCount(filter.NumberOfPets, maxPets);
+            ValidateGuestCount(filter.NumberOfGuests, inServiceUnits);
             List<Accommodation> candidateUnits = await GetCandidateUnitsAsync(type, arrivalDate, departureDate, filter, preferredZone, inServiceUnits);
 
             PriceSpecificationResponse price = await PriceService.CalculateAsync(type.Slug, arrivalDate, departureDate, filter.NumberOfGuests, numberOfChildrenUnder12, filter.NumberOfPets);
@@ -120,6 +121,7 @@ namespace Vakantiepark.Application.Services
             List<Accommodation> inServiceUnits = await AccommodationUnitRepository.GetInServiceUnitsAsync(type.Slug, request.ArrivalDate, request.DepartureDate);
             int maxPets = GetMaximumPets(inServiceUnits);
             CreateBookingRequestValidation.ValidatePetCount(request.NumberOfPets, maxPets);
+            ValidateGuestCount(request.NumberOfGuests, inServiceUnits);
 
             AccommodationUnitFilter filter = new AccommodationUnitFilter()
             {
@@ -648,6 +650,13 @@ namespace Vakantiepark.Application.Services
         private async Task<ParkSettings> GetParkSettingsAsync()
             => (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
                 ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
+
+        // Without any unit in service the candidate check already explains there is no place.
+        private static void ValidateGuestCount(int numberOfGuests, List<Accommodation> units)
+        {
+            if (units.Count > 0)
+                CreateBookingRequestValidation.ValidateGuestCount(numberOfGuests, units.Max(unit => unit.MaxPersons));
+        }
 
         private static int GetMaximumPets(List<Accommodation> units)
         {

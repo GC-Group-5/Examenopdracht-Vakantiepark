@@ -98,6 +98,10 @@
                                     <label class="form-label fw-semibold" for="booking-guests">Aantal personen</label>
                                     <InputNumber id="booking-guests" class="form-control" Value="request.NumberOfGuests" TValue="int" ValueExpression="() => request.NumberOfGuests" ValueChanged="OnGuestsChangedAsync" min="1" max="@MaxGuestsForStay" step="1" />
                                     <div class="form-text">Telt de hoofdboeker en alle reisgenoten. Maximaal @MaxGuestsForStay personen.</div>
+                                    @if (GuestsError is not null)
+                                    {
+                                        <div class="validation-message" role="alert">@GuestsError</div>
+                                    }
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-label fw-semibold">Toegankelijkheid</div>
@@ -119,6 +123,10 @@
                                         <label class="form-label fw-semibold" for="booking-pets">Aantal huisdieren</label>
                                         <InputNumber id="booking-pets" class="form-control" Value="request.NumberOfPets" TValue="int" ValueExpression="() => request.NumberOfPets" ValueChanged="OnPetsChangedAsync" min="1" max="@((quote?.MaxPets ?? 1))" step="1" />
                                         <div class="form-text">Maximaal @StayLabels.Pets(quote?.MaxPets ?? 0).</div>
+                                        @if (PetsError is not null)
+                                        {
+                                            <div class="validation-message" role="alert">@PetsError</div>
+                                        }
                                     </div>
                                 }
                                 @* Keeps Naam on a new row, so name, birth date, email and phone stay in pairs. *@
@@ -180,7 +188,7 @@
                                 <div class="alert alert-danger mt-4 mb-0" role="alert">@errorMessage</div>
                             }
 
-                            <button type="submit" class="btn btn-du mt-4" disabled="@(isRefreshingQuote || quoteErrorMessage is not null || ageErrorMessage is not null)">
+                            <button type="submit" class="btn btn-du mt-4" disabled="@(isRefreshingQuote || HasFormErrors)">
                                 @(isRefreshingQuote ? "Verblijf wordt gecontroleerd…" : "Naar de samenvatting")
                             </button>
                         </EditForm>
@@ -332,6 +340,19 @@
     // The largest free unit of this type caps the party; without a quote only the general maximum applies.
     private int MaxGuestsForStay => quote?.MaxPersons is > 0 ? Math.Min(MaxGuests, quote.MaxPersons) : MaxGuests;
 
+    // US-66: a wrong number stays in the field with a message, so a fast typist notices it.
+    private string? GuestsError => request.NumberOfGuests < 1
+        ? BookingRules.MinimumGuestsMessage
+        : request.NumberOfGuests > MaxGuestsForStay ? BookingRules.MaximumGuestsMessage(MaxGuestsForStay) : null;
+
+    private string? PetsError => !takesPets
+        ? null
+        : request.NumberOfPets < 1
+            ? BookingRules.MinimumPetsMessage
+            : quote is not null && request.NumberOfPets > quote.MaxPets ? BookingRules.MaximumPetsMessage(quote.MaxPets) : null;
+
+    private bool HasFormErrors => GuestsError is not null || PetsError is not null || quoteErrorMessage is not null || ageErrorMessage is not null;
+
     protected override async Task OnParametersSetAsync()
     {
         AuthenticationState state = await AuthenticationState;
@@ -395,13 +416,16 @@
     }
 
     // Fewer persons drop the last traveller rows, and with them maybe a child under 12.
+    // A wrong number is not sent to the server; the quote stays that of the last valid party.
     private async Task OnGuestsChangedAsync(int newGuests)
     {
-        int clampedGuests = Math.Clamp(newGuests, 1, MaxGuestsForStay);
-        if (clampedGuests == request.NumberOfGuests)
+        if (newGuests == request.NumberOfGuests)
             return;
 
-        request.NumberOfGuests = clampedGuests;
+        request.NumberOfGuests = newGuests;
+        if (GuestsError is not null)
+            return;
+
         ResizeCoTravellers();
         await OnPartyChangedAsync();
     }
@@ -428,8 +452,10 @@
     // Pets decide which units may be picked, so the quote is checked again.
     private async Task OnPetsChangedAsync(int newPets)
     {
-        int maxPets = Math.Max(quote?.MaxPets ?? 0, 1);
-        request.NumberOfPets = Math.Clamp(newPets, 1, maxPets);
+        request.NumberOfPets = newPets;
+        if (PetsError is not null)
+            return;
+
         quoteErrorMessage = null;
         await OnPartyChangedAsync();
     }
@@ -450,7 +476,7 @@
 
     private async Task OnPartyChangedAsync()
     {
-        if (!HasStay || request.NumberOfGuests < 1)
+        if (!HasStay || GuestsError is not null || PetsError is not null)
             return;
 
         await RefreshQuoteAsync();
@@ -466,7 +492,7 @@
 
     private void ShowSummary()
     {
-        if (isRefreshingQuote || quoteErrorMessage is not null || ageErrorMessage is not null)
+        if (isRefreshingQuote || HasFormErrors)
             return;
 
         errorMessage = null;

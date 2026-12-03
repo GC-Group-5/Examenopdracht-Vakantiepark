@@ -478,8 +478,42 @@ namespace Vakantiepark.UnitTests
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
                 () => _sut.CreateAsync(TestData.CreateNewBookingRequest(request => request.NumberOfPets = 3)));
 
-            Assert.Equal("Dit verblijfstype staat maximaal 2 huisdieren toe.", exception.Message);
+            Assert.Equal("In dit verblijf mogen maximaal 2 huisdieren mee.", exception.Message);
             _bookingRepository.Verify(x => x.TryAddAsync(It.IsAny<Booking>()), Times.Never);
+        }
+
+        // US-66: the API refuses the party too, also when the booking form is bypassed.
+        [Fact]
+        public async Task CreateAsync_MoreGuestsThanAnyUnitFits_ThrowsMaximumMessageAndSavesNothing()
+        {
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.CreateAsync(TestData.CreateNewBookingRequest(request => request.NumberOfGuests = 7)));
+
+            Assert.Equal("Er passen maximaal 6 personen in dit verblijf.", exception.Message);
+            _bookingRepository.Verify(x => x.TryAddAsync(It.IsAny<Booking>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateAsync_NoGuests_ThrowsMinimumMessageAndSavesNothing()
+        {
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.CreateAsync(TestData.CreateNewBookingRequest(request => request.NumberOfGuests = 0)));
+
+            Assert.Equal("Kies minimaal 1 persoon.", exception.Message);
+            _bookingRepository.Verify(x => x.TryAddAsync(It.IsAny<Booking>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetQuoteAsync_MoreGuestsThanAnyUnitFits_ThrowsAndCalculatesNoPrice()
+        {
+            DateOnly arrival = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+            AccommodationUnitFilter filter = new AccommodationUnitFilter { NumberOfGuests = 7 };
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.GetQuoteAsync("eik-luxe-6", arrival, arrival.AddDays(7), filter, 0, null));
+
+            Assert.Equal("Er passen maximaal 6 personen in dit verblijf.", exception.Message);
+            _priceService.Verify(x => x.CalculateAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()), Times.Never);
         }
 
         // US-54: more pets than the type allows must never reach the price calculation.
@@ -493,7 +527,7 @@ namespace Vakantiepark.UnitTests
             ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
                 () => _sut.GetQuoteAsync("eik-luxe-6", arrival, arrival.AddDays(7), filter, 0, null));
 
-            Assert.Equal("Dit verblijfstype staat maximaal 2 huisdieren toe.", exception.Message);
+            Assert.Equal("In dit verblijf mogen maximaal 2 huisdieren mee.", exception.Message);
             _priceService.Verify(x => x.CalculateAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()), Times.Never);
         }
 
