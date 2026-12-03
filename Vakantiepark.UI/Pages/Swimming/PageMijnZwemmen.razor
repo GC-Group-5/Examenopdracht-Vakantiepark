@@ -327,7 +327,11 @@
         moveSlotsError = null;
         movingReservation = item;
 
-        moveDays ??= (await SwimSlotService.GetDaysAsync()).Value ?? [];
+        // US-58: a closed pool day has no moments to move to.
+        moveDays ??= ((await SwimSlotService.GetDaysAsync()).Value ?? [])
+            .Where(day => !day.IsClosed)
+            .Select(day => day.Date)
+            .ToList();
         if (moveDays.Count == 0)
         {
             actionError = "Er zijn geen zwemmomenten meer tijdens je verblijf.";

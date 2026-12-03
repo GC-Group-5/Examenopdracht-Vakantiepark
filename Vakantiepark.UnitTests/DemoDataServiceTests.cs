@@ -27,6 +27,8 @@ namespace Vakantiepark.UnitTests
         private readonly Mock<ICleaningRepository> _cleaningRepository = new Mock<ICleaningRepository>();
         private readonly Mock<ISwimSlotRepository> _swimSlotRepository = new Mock<ISwimSlotRepository>();
         private readonly Mock<ISwimReservationRepository> _swimReservationRepository = new Mock<ISwimReservationRepository>();
+        private readonly Mock<IRepository<PoolWeekdaySchedule>> _weekdayRepository = new Mock<IRepository<PoolWeekdaySchedule>>();
+        private readonly Mock<IRepository<PoolScheduleException>> _exceptionRepository = new Mock<IRepository<PoolScheduleException>>();
         private readonly Mock<IBookingNumberGenerator> _bookingNumberGenerator = new Mock<IBookingNumberGenerator>();
         // Small swim blocks, so a park of 40 units always has enough guests to fill one.
         private readonly ParkSettings _settings = TestData.CreateParkSettings(x => x.SwimSlotDefaultCapacity = 20);
@@ -62,6 +64,8 @@ namespace Vakantiepark.UnitTests
             _priceRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
             _taxRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([new TouristTaxRate() { ValidFrom = new DateOnly(2026, 1, 1), AmountPerPersonPerNight = 2.5m }]);
             _settingsRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([_settings]);
+            _weekdayRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
+            _exceptionRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
             _userRepository.Setup(x => x.GetPageAsync(It.IsAny<int>(), It.IsAny<int>())).ReturnsAsync(() => new PagedResult<User>() { Items = staff, TotalCount = staff.Count });
             _bookingRepository.Setup(x => x.GetInPeriodAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>())).ReturnsAsync(() => _existingBookings);
             _bookingRepository.Setup(x => x.AddRangeAsync(It.IsAny<List<Booking>>())).Callback((List<Booking> bookings) => _addedBookings.AddRange(bookings));
@@ -80,7 +84,7 @@ namespace Vakantiepark.UnitTests
             _sut = new DemoDataService(
                 _unitRepository.Object, _bookingRepository.Object, _seasonRepository.Object, _priceRepository.Object, _taxRepository.Object,
                 _settingsRepository.Object, _maintenanceRepository.Object, _userRepository.Object, _cleaningRepository.Object,
-                _swimSlotRepository.Object, _swimReservationRepository.Object, _bookingNumberGenerator.Object, timeProvider);
+                _swimSlotRepository.Object, _swimReservationRepository.Object, _weekdayRepository.Object, _exceptionRepository.Object, _bookingNumberGenerator.Object, timeProvider);
         }
 
         private List<Booking> ActiveBookings()

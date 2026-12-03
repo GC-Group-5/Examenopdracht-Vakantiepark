@@ -71,6 +71,8 @@ namespace Vakantiepark.Application.Services
         private readonly ICleaningRepository CleaningRepository;
         private readonly ISwimSlotRepository SwimSlotRepository;
         private readonly ISwimReservationRepository SwimReservationRepository;
+        private readonly IRepository<PoolWeekdaySchedule> WeekdayRepository;
+        private readonly IRepository<PoolScheduleException> ExceptionRepository;
         private readonly IBookingNumberGenerator BookingNumberGenerator;
         private readonly TimeProvider TimeProvider;
 
@@ -86,6 +88,8 @@ namespace Vakantiepark.Application.Services
             ICleaningRepository cleaningRepository,
             ISwimSlotRepository swimSlotRepository,
             ISwimReservationRepository swimReservationRepository,
+            IRepository<PoolWeekdaySchedule> weekdayRepository,
+            IRepository<PoolScheduleException> exceptionRepository,
             IBookingNumberGenerator bookingNumberGenerator,
             TimeProvider timeProvider)
         {
@@ -100,6 +104,8 @@ namespace Vakantiepark.Application.Services
             CleaningRepository = cleaningRepository;
             SwimSlotRepository = swimSlotRepository;
             SwimReservationRepository = swimReservationRepository;
+            WeekdayRepository = weekdayRepository;
+            ExceptionRepository = exceptionRepository;
             BookingNumberGenerator = bookingNumberGenerator;
             TimeProvider = timeProvider;
         }
@@ -130,6 +136,8 @@ namespace Vakantiepark.Application.Services
             List<User> staff = (await UserRepository.GetPageAsync(1, PagedRequest.MaximumPageSize)).Items;
             List<Season> seasons = (await SeasonRepository.GetAllAsync()).ToList();
             List<AccommodationTypePrice> prices = (await PriceRepository.GetAllAsync()).ToList();
+            ParkSettings settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
+                ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
 
             return new DemoContext()
             {
@@ -140,8 +148,9 @@ namespace Vakantiepark.Application.Services
                 Seasons = seasons,
                 Prices = prices,
                 TaxRates = (await TouristTaxRateRepository.GetAllAsync()).ToList(),
-                Settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
-                    ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld."),
+                Settings = settings,
+                // US-58: demo swim blocks follow the pool schedule, so closed days get no blocks.
+                PoolRules = PoolRules.From(settings, await WeekdayRepository.GetAllAsync(), await ExceptionRepository.GetAllAsync()),
                 ExistingBookings = await BookingRepository.GetInPeriodAsync(today.AddDays(-DaysBack), today.AddDays(DaysAhead)),
                 Receptionist = staff.FirstOrDefault(user => user.Role == UserRole.Medewerker)
                     ?? throw new InvalidOperationException("Voor de demodata is een account met de rol Medewerker nodig."),
@@ -484,7 +493,7 @@ namespace Vakantiepark.Application.Services
             if (slots.Count > 0)
                 return slots;
 
-            await SwimSlotRepository.TryAddRangeAsync(demo.Settings.CreateSwimSlots(date));
+            await SwimSlotRepository.TryAddRangeAsync(demo.PoolRules.CreateSwimSlots(date));
             return await SwimSlotRepository.GetByDateAsync(date);
         }
 
@@ -532,6 +541,7 @@ namespace Vakantiepark.Application.Services
             public required List<AccommodationTypePrice> Prices { get; init; }
             public required List<TouristTaxRate> TaxRates { get; init; }
             public required ParkSettings Settings { get; init; }
+            public required PoolRules PoolRules { get; init; }
             public required List<Booking> ExistingBookings { get; init; }
             public required User Receptionist { get; init; }
             public required User Cleaner { get; init; }

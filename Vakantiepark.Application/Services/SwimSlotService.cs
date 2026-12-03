@@ -338,12 +338,11 @@ namespace Vakantiepark.Application.Services
             => await BookingRepository.GetByIdAsync(bookingId)
                 ?? throw new KeyNotFoundException("Je boeking is niet gevonden of geannuleerd.");
 
-        private async Task<PoolRules> GetRulesAsync()
-        {
-            ParkSettings settings = (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
+        private async Task<ParkSettings> GetSettingsAsync()
+            => (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
                 ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
 
-            return PoolRules.From(settings, await WeekdayRepository.GetAllAsync(), await ExceptionRepository.GetAllAsync());
-        }
+        private async Task<PoolRules> GetRulesAsync()
+            => PoolRules.From(await GetSettingsAsync(), await WeekdayRepository.GetAllAsync(), await ExceptionRepository.GetAllAsync());
     }
 }
