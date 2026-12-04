@@ -266,64 +266,54 @@
 
 @if (pendingUpdate is not null)
 {
-    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="confirm-update-title"
-         @onkeydown="OnModalKeyAsync">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 id="confirm-update-title" class="modal-title h5">@UpdateTitle(pendingUpdate)</h2>
-                    <button type="button" class="btn-close" aria-label="Sluiten" @onclick="CancelUpdate" disabled="@isBusy"></button>
-                </div>
-                <div class="modal-body">
-                    @if (pendingUpdate.Kind == UpdateKind.End)
-                    {
-                        <p>Weet je zeker dat <strong>@SelectedUnitCode</strong> klaar is?</p>
-                        <p class="mb-0 text-muted-du">De periode blijft zichtbaar als afgelopen. De accommodatie is vanaf vandaag (@Today.ToString(DateFormats.Date)) weer te vinden en te boeken.</p>
-                    }
-                    else if (pendingUpdate.Kind == UpdateKind.Cancel)
-                    {
-                        <p>Weet je zeker dat je de periode van <strong>@SelectedUnitCode</strong> van <strong>@PeriodDates(pendingUpdate.StartDate, pendingUpdate.EndDate)</strong> wilt annuleren?</p>
-                        <p class="mb-0 text-muted-du">De accommodatie is meteen weer te vinden en te boeken in die dagen.</p>
-                    }
-                    else
-                    {
-                        <p>
-                            Weet je zeker dat je de periode van <strong>@SelectedUnitCode</strong> wilt aanpassen naar
-                            <strong>@PeriodDates(pendingUpdate.StartDate, pendingUpdate.EndDate)</strong>?
-                        </p>
-                        @if (pendingUpdate.EndDate < pendingUpdate.OldEndDate)
-                        {
-                            <p class="mb-0 text-muted-du">Vanaf @pendingUpdate.EndDate.AddDays(1).ToString(DateFormats.Date) is de accommodatie weer te vinden en te boeken.</p>
-                        }
-                        else if (pendingUpdate.EndDate > pendingUpdate.OldEndDate)
-                        {
-                            <p class="mb-0 text-muted-du">Tot en met @pendingUpdate.EndDate.ToString(DateFormats.Date) is de accommodatie niet te vinden en niet te boeken.</p>
-                        }
-                    }
+    <Modal Title="@UpdateTitle(pendingUpdate)" OnClose="CancelUpdate" Busy="isBusy" FocusOnOpen="() => confirmButton">
+        <ChildContent>
+            @if (pendingUpdate.Kind == UpdateKind.End)
+            {
+                <p>Weet je zeker dat <strong>@SelectedUnitCode</strong> klaar is?</p>
+                <p class="mb-0 text-muted-du">De periode blijft zichtbaar als afgelopen. De accommodatie is vanaf vandaag (@Today.ToString(DateFormats.Date)) weer te vinden en te boeken.</p>
+            }
+            else if (pendingUpdate.Kind == UpdateKind.Cancel)
+            {
+                <p>Weet je zeker dat je de periode van <strong>@SelectedUnitCode</strong> van <strong>@PeriodDates(pendingUpdate.StartDate, pendingUpdate.EndDate)</strong> wilt annuleren?</p>
+                <p class="mb-0 text-muted-du">De accommodatie is meteen weer te vinden en te boeken in die dagen.</p>
+            }
+            else
+            {
+                <p>
+                    Weet je zeker dat je de periode van <strong>@SelectedUnitCode</strong> wilt aanpassen naar
+                    <strong>@PeriodDates(pendingUpdate.StartDate, pendingUpdate.EndDate)</strong>?
+                </p>
+                @if (pendingUpdate.EndDate < pendingUpdate.OldEndDate)
+                {
+                    <p class="mb-0 text-muted-du">Vanaf @pendingUpdate.EndDate.AddDays(1).ToString(DateFormats.Date) is de accommodatie weer te vinden en te boeken.</p>
+                }
+                else if (pendingUpdate.EndDate > pendingUpdate.OldEndDate)
+                {
+                    <p class="mb-0 text-muted-du">Tot en met @pendingUpdate.EndDate.ToString(DateFormats.Date) is de accommodatie niet te vinden en niet te boeken.</p>
+                }
+            }
 
-                    @if (pendingUpdate.NewConflicts.Count > 0)
-                    {
-                        <div class="alert alert-warning mt-3 mb-0" role="alert">
-                            <strong>@pendingUpdate.ConflictMessage</strong>
-                            <ul class="mt-2 mb-0">
-                                @foreach (BookingConflictResponse booking in pendingUpdate.NewConflicts)
-                                {
-                                    <li>@BookingLine(booking)</li>
-                                }
-                            </ul>
-                        </div>
-                    }
+            @if (pendingUpdate.NewConflicts.Count > 0)
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="alert">
+                    <strong>@pendingUpdate.ConflictMessage</strong>
+                    <ul class="mt-2 mb-0">
+                        @foreach (BookingConflictResponse booking in pendingUpdate.NewConflicts)
+                        {
+                            <li>@BookingLine(booking)</li>
+                        }
+                    </ul>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-du-light" @onclick="CancelUpdate" disabled="@isBusy">Terug</button>
-                    <button type="button" id="confirm-update" class="btn btn-du" @ref=confirmButton @onclick="ConfirmUpdateAsync" disabled="@isBusy">
-                        @ConfirmLabel(pendingUpdate)
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="modal-backdrop show"></div>
+            }
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn btn-du-light" @onclick="CancelUpdate" disabled="@isBusy">Terug</button>
+            <button type="button" id="confirm-update" class="btn btn-du" @ref=confirmButton @onclick="ConfirmUpdateAsync" disabled="@isBusy">
+                @ConfirmLabel(pendingUpdate)
+            </button>
+        </Footer>
+    </Modal>
 }
 
 @code {
@@ -514,18 +504,6 @@
         => successMessage = null;
 
     private ElementReference confirmButton;
-    private bool modalFocused;
-
-    // Escape closes the popup, as it does in a Bootstrap dialog. The dialog takes focus when it
-    // opens, so keyboard users land straight on the confirmation buttons.
-    private async Task OnModalKeyAsync(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape" && !isBusy)
-        {
-            CancelUpdate();
-            modalFocused = false;
-        }
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -533,16 +511,6 @@
         {
             focusUnitSelect = false;
             await unitSelect.FocusAsync();
-        }
-
-        if (pendingUpdate is not null && !modalFocused)
-        {
-            await confirmButton.FocusAsync();
-            modalFocused = true;
-        }
-        else if (pendingUpdate is null)
-        {
-            modalFocused = false;
         }
     }
 
