@@ -7,6 +7,7 @@ namespace Vakantiepark.Application.Interfaces
         Task<ParkSettingsResponse> GetAsync();
         Task UpdateAsync(UpdateParkSettingsRequest request);
         Task AddTouristTaxRateAsync(AddTouristTaxRateRequest request);
+        Task AddPetFeeRateAsync(AddPetFeeRateRequest request);
         Task CreateSeasonAsync(SaveSeasonRequest request);
         Task UpdateSeasonAsync(Guid id, SaveSeasonRequest request);
         Task DeleteSeasonAsync(Guid id);

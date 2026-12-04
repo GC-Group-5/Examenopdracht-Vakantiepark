@@ -38,7 +38,32 @@ namespace Vakantiepark.UnitTests
             ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => CreateBookingRequestValidation.ValidatePetCount(3, 2));
 
-            Assert.Equal("Dit verblijfstype staat maximaal 2 huisdieren toe.", exception.Message);
+            Assert.Equal("In dit verblijf mogen maximaal 2 huisdieren mee.", exception.Message);
+        }
+
+        [Fact]
+        public void ValidateGuestCount_AboveAccommodationMaximum_ThrowsDutchMessage()
+        {
+            ArgumentException exception = Assert.Throws<ArgumentException>(
+                () => CreateBookingRequestValidation.ValidateGuestCount(15, 6));
+
+            Assert.Equal("Er passen maximaal 6 personen in dit verblijf.", exception.Message);
+        }
+
+        [Fact]
+        public void ValidateGuestCount_AtAccommodationMaximum_DoesNotThrow()
+        {
+            CreateBookingRequestValidation.ValidateGuestCount(6, 6);
+        }
+
+        [Fact]
+        public void Validate_NoGuests_ThrowsMinimumMessage()
+        {
+            CreateBookingRequest request = Request(r => r.NumberOfGuests = 0);
+
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => request.Validate(Today));
+
+            Assert.Equal("Kies minimaal 1 persoon.", exception.Message);
         }
 
         [Fact]

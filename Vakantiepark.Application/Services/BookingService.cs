@@ -84,6 +84,7 @@ namespace Vakantiepark.Application.Services
             List<Accommodation> inServiceUnits = await AccommodationUnitRepository.GetInServiceUnitsAsync(type.Slug, arrivalDate, departureDate);
             int maxPets = GetMaximumPets(inServiceUnits);
             CreateBookingRequestValidation.ValidatePetCount(filter.NumberOfPets, maxPets);
+            ValidateGuestCount(filter.NumberOfGuests, inServiceUnits);
             List<Accommodation> candidateUnits = await GetCandidateUnitsAsync(type, arrivalDate, departureDate, filter, preferredZone, inServiceUnits);
 
             PriceSpecificationResponse price = await PriceService.CalculateAsync(type.Slug, arrivalDate, departureDate, filter.NumberOfGuests, numberOfChildrenUnder12, filter.NumberOfPets);
@@ -120,6 +121,7 @@ namespace Vakantiepark.Application.Services
             List<Accommodation> inServiceUnits = await AccommodationUnitRepository.GetInServiceUnitsAsync(type.Slug, request.ArrivalDate, request.DepartureDate);
             int maxPets = GetMaximumPets(inServiceUnits);
             CreateBookingRequestValidation.ValidatePetCount(request.NumberOfPets, maxPets);
+            ValidateGuestCount(request.NumberOfGuests, inServiceUnits);
 
             AccommodationUnitFilter filter = new AccommodationUnitFilter()
             {
@@ -259,6 +261,7 @@ namespace Vakantiepark.Application.Services
             booking.AccommodationPrice = newPrice.AccommodationPrice;
             booking.CleaningFee = newPrice.CleaningFee;
             booking.PetCleaningFee = newPrice.PetCleaningFee;
+            booking.PetFee = newPrice.PetFee;
             booking.TouristTax = newPrice.TouristTax;
             booking.TotalPrice = newPrice.TotalPrice;
             booking.Deposit = newPrice.Deposit;
@@ -649,6 +652,13 @@ namespace Vakantiepark.Application.Services
             => (await ParkSettingsRepository.GetAllAsync()).FirstOrDefault()
                 ?? throw new InvalidOperationException("De parkinstellingen zijn niet ingesteld.");
 
+        // Without any unit in service the candidate check already explains there is no place.
+        private static void ValidateGuestCount(int numberOfGuests, List<Accommodation> units)
+        {
+            if (units.Count > 0)
+                CreateBookingRequestValidation.ValidateGuestCount(numberOfGuests, units.Max(unit => unit.MaxPersons));
+        }
+
         private static int GetMaximumPets(List<Accommodation> units)
         {
             decimal maximum = units
@@ -690,6 +700,7 @@ namespace Vakantiepark.Application.Services
                     ["AccommodationPrice"] = booking.AccommodationPrice.ToString("C", dutch),
                     ["CleaningFee"] = booking.CleaningFee.ToString("C", dutch),
                     ["PetCleaningFee"] = booking.PetCleaningFee.ToString("C", dutch),
+                    ["PetFee"] = booking.PetFee.ToString("C", dutch),
                     ["TouristTax"] = booking.TouristTax.ToString("C", dutch),
                     ["TotalPrice"] = booking.TotalPrice.ToString("C", dutch),
                     ["SecurityDeposit"] = booking.SecurityDeposit.ToString("C", dutch),
@@ -783,6 +794,7 @@ namespace Vakantiepark.Application.Services
                     ["Party"] = party,
                     ["OldTotalPrice"] = oldTotalPrice.ToString("C", dutch),
                     ["NewTotalPrice"] = booking.TotalPrice.ToString("C", dutch),
+                    ["PetFee"] = booking.PetFee.ToString("C", dutch),
                     ["SecurityDeposit"] = booking.SecurityDeposit.ToString("C", dutch),
                     ["Deposit"] = booking.Deposit.ToString("C", dutch),
                     ["MyBookingUrl"] = $"{FrontendSettings.BaseUrl.TrimEnd('/')}/mijn-boeking/{booking.AccessToken}"

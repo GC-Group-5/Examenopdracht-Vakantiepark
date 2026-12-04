@@ -34,6 +34,10 @@ namespace Vakantiepark.API.Controllers
         public async Task<IActionResult> AddTouristTaxRateAsync(AddTouristTaxRateRequest request)
             => await RunAsync(() => ParkSettingsService.AddTouristTaxRateAsync(request), "Het nieuwe tarief is toegevoegd.");
 
+        [HttpPost("PetFeeRates")]
+        public async Task<IActionResult> AddPetFeeRateAsync(AddPetFeeRateRequest request)
+            => await RunAsync(() => ParkSettingsService.AddPetFeeRateAsync(request), "Het nieuwe tarief is toegevoegd.");
+
         [HttpPost("Seasons")]
         public async Task<IActionResult> CreateSeasonAsync(SaveSeasonRequest request)
             => await RunAsync(() => ParkSettingsService.CreateSeasonAsync(request), "Het seizoen is toegevoegd.");

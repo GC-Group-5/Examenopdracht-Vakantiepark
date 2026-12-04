@@ -61,6 +61,12 @@ namespace Vakantiepark.Application.Extensions
             ValidFrom = rate.ValidFrom,
         };
 
+        public static AddPetFeeRateRequest ToRequest(this PetFeeRate rate) => new()
+        {
+            AmountPerPetPerNight = rate.AmountPerPetPerNight,
+            ValidFrom = rate.ValidFrom,
+        };
+
         public static SeasonResponse ToResponse(this Season season) => new()
         {
             Id = season.Id,

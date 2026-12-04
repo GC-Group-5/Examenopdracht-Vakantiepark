@@ -232,7 +232,7 @@
                                             <tr>
                                                 <td>@rate.ValidFrom?.ToString(DateFormats.Date)</td>
                                                 <td>€ @rate.AmountPerPersonPerNight?.ToString("0.00")</td>
-                                                <td class="text-end"><span class="badge rounded-pill @RateStatusClass(rate)">@RateStatus(rate)</span></td>
+                                                <td class="text-end"><span class="badge rounded-pill @RateStatusClass(rate.ValidFrom, CurrentRate?.ValidFrom)">@RateStatus(rate.ValidFrom, CurrentRate?.ValidFrom)</span></td>
                                             </tr>
                                         }
                                     </tbody>
@@ -258,6 +258,61 @@
                                     <InputNumber id="rate-amount" class="form-control" step="0.01" @bind-Value="newRate.AmountPerPersonPerNight" />
                                 </div>
                                 <ValidationMessage For="() => newRate.AmountPerPersonPerNight" />
+                            </div>
+                            <button type="submit" class="btn btn-du" disabled="@isBusy">Tarief toevoegen</button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (ActiveTab == PetFeeTab)
+        {
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="p-4 border rounded-4 bg-white h-100">
+                        <h2 class="h5">Huisdiervergoeding</h2>
+                        <p class="small text-muted-du">Per huisdier per nacht. Een nieuw tarief geldt vanaf de ingangsdatum; bestaande boekingen houden hun prijs. De schoonmaakkosten voor huisdieren staan bij de parkregels.</p>
+                        @if (settings!.PetFeeRates.Count == 0)
+                        {
+                            <p class="mb-0">Er is nog geen tarief ingesteld. Huisdieren kosten dan niets per nacht.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead><tr><th>Ingangsdatum</th><th>Per huisdier per nacht</th><th></th></tr></thead>
+                                    <tbody>
+                                        @foreach (AddPetFeeRateRequest rate in settings.PetFeeRates.OrderByDescending(petRate => petRate.ValidFrom))
+                                        {
+                                            <tr>
+                                                <td>@rate.ValidFrom?.ToString(DateFormats.Date)</td>
+                                                <td>€ @rate.AmountPerPetPerNight?.ToString("0.00")</td>
+                                                <td class="text-end"><span class="badge rounded-pill @RateStatusClass(rate.ValidFrom, CurrentPetRate?.ValidFrom)">@RateStatus(rate.ValidFrom, CurrentPetRate?.ValidFrom)</span></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="p-4 border rounded-4 bg-white h-100">
+                        <h2 class="h5">Nieuw tarief toevoegen</h2>
+                        <EditForm Model="newPetRate" OnValidSubmit="AddPetRateAsync">
+                            <DataAnnotationsValidator />
+                            <div class="mb-3">
+                                <label class="form-label" for="pet-rate-from">Ingangsdatum</label>
+                                <InputDutchDate id="pet-rate-from" class="form-control" @bind-Value="newPetRate.ValidFrom" />
+                                <ValidationMessage For="() => newPetRate.ValidFrom" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="pet-rate-amount">Bedrag per huisdier per nacht</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">€</span>
+                                    <InputNumber id="pet-rate-amount" class="form-control" step="0.01" @bind-Value="newPetRate.AmountPerPetPerNight" />
+                                </div>
+                                <ValidationMessage For="() => newPetRate.AmountPerPetPerNight" />
                             </div>
                             <button type="submit" class="btn btn-du" disabled="@isBusy">Tarief toevoegen</button>
                         </EditForm>
@@ -461,6 +516,7 @@
     private const string LoadFailedMessage = "De instellingen konden niet worden opgehaald. Probeer het opnieuw.";
     private const string RulesTab = "parkregels";
     private const string TaxTab = "toeristenbelasting";
+    private const string PetFeeTab = "huisdiervergoeding";
     private const string SeasonsTab = "seizoenen";
     private const string PricesTab = "prijzen";
     private const string PoolTab = "zwembad";
@@ -469,6 +525,7 @@
     [
         (RulesTab, "Parkregels", "Tijden, verblijf en annuleren"),
         (TaxTab, "Toeristenbelasting", "Tarief per persoon per nacht"),
+        (PetFeeTab, "Huisdiervergoeding", "Tarief per huisdier per nacht"),
         (SeasonsTab, "Seizoenen", "Periodes en hoogseizoen"),
         (PricesTab, "Prijzen per type", "Nacht- en schoonmaakprijzen"),
         (PoolTab, "Zwembad", "Tijden, blokken en capaciteit"),
@@ -479,6 +536,7 @@
     private ParkSettingsResponse? settings;
     private string? loadError;
     private AddTouristTaxRateRequest newRate = new();
+    private AddPetFeeRateRequest newPetRate = new();
     private SaveSeasonRequest season = new();
     private Guid? editingSeasonId;
     private string? selectedTypeSlug;
@@ -500,6 +558,10 @@
 
     // The newest rate that has started; later rates are planned, older ones no longer apply to new nights.
     private AddTouristTaxRateRequest? CurrentRate => settings?.TouristTaxRates
+        .Where(rate => rate.ValidFrom <= Today)
+        .MaxBy(rate => rate.ValidFrom);
+
+    private AddPetFeeRateRequest? CurrentPetRate => settings?.PetFeeRates
         .Where(rate => rate.ValidFrom <= Today)
         .MaxBy(rate => rate.ValidFrom);
 
@@ -540,6 +602,12 @@
     {
         if (await SaveAsync(() => ParkSettingsService.AddTouristTaxRateAsync(newRate), reload: true))
             newRate = new();
+    }
+
+    private async Task AddPetRateAsync()
+    {
+        if (await SaveAsync(() => ParkSettingsService.AddPetFeeRateAsync(newPetRate), reload: true))
+            newPetRate = new();
     }
 
     private async Task SaveSeasonAsync()
@@ -595,20 +663,21 @@
         return response.Succeeded;
     }
 
-    private string RateStatus(AddTouristTaxRateRequest rate)
+    // Used by the tourist tax and the pet fee table; ValidFrom is unique per table, so it identifies the current rate.
+    private static string RateStatus(DateOnly? validFrom, DateOnly? currentValidFrom)
     {
-        if (rate == CurrentRate)
+        if (validFrom == currentValidFrom)
             return "Geldt nu";
 
-        return rate.ValidFrom > Today ? "Gepland" : "Verlopen";
+        return validFrom > Today ? "Gepland" : "Verlopen";
     }
 
-    private string RateStatusClass(AddTouristTaxRateRequest rate)
+    private static string RateStatusClass(DateOnly? validFrom, DateOnly? currentValidFrom)
     {
-        if (rate == CurrentRate)
+        if (validFrom == currentValidFrom)
             return "text-bg-success";
 
-        return rate.ValidFrom > Today ? "text-bg-light border" : "text-bg-light text-muted-du fw-normal";
+        return validFrom > Today ? "text-bg-light border" : "text-bg-light text-muted-du fw-normal";
     }
 
     private SeasonResponse FindSeason(Guid seasonId) => settings!.Seasons.First(existing => existing.Id == seasonId);

@@ -12,6 +12,7 @@ namespace Vakantiepark.UI.Application.Extensions
                 AccommodationPrice = booking.AccommodationPrice,
                 CleaningFee = booking.CleaningFee,
                 PetCleaningFee = booking.PetCleaningFee,
+                PetFee = booking.PetFee,
                 TouristTax = booking.TouristTax,
                 TotalPrice = booking.TotalPrice,
                 SecurityDeposit = booking.SecurityDeposit,

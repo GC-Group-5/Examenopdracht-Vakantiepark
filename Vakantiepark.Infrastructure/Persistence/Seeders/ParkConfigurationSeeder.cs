@@ -54,6 +54,10 @@ namespace Vakantiepark.Infrastructure.Persistence.Seeders
             if (!await context.TouristTaxRates.AnyAsync(cancellationToken))
                 context.TouristTaxRates.Add(new TouristTaxRate { Id = Guid.NewGuid(), AmountPerPersonPerNight = 2.50m, ValidFrom = new DateOnly(2026, 1, 1), CreatedAt = now });
 
+            // US-69: the first rate; the beheerder adds later ones on the settings page.
+            if (!await context.PetFeeRates.AnyAsync(cancellationToken))
+                context.PetFeeRates.Add(new PetFeeRate { Id = Guid.NewGuid(), AmountPerPetPerNight = 5.00m, ValidFrom = new DateOnly(2026, 1, 1), CreatedAt = now });
+
             List<AccommodationType> types = await context.AccommodationTypes.ToListAsync(cancellationToken);
             ApplyTypeRates(types.Where(type => type.DefaultPricePerNight == 0m));
 

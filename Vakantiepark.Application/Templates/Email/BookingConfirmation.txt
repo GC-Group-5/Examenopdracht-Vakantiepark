@@ -16,6 +16,7 @@ PRIJSSPECIFICATIE
 Verblijf:           {{AccommodationPrice}}
 Eindschoonmaak:     {{CleaningFee}}
 Extra schoonmaakkosten: {{PetCleaningFee}}
+Huisdiervergoeding: {{PetFee}}
 Toeristenbelasting: {{TouristTax}}
 Totaal:             {{TotalPrice}}
 Borg (retour bij vertrek): {{SecurityDeposit}}

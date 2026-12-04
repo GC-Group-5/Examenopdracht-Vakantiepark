@@ -31,6 +31,12 @@ namespace Vakantiepark.Application.Validations.Park
                 throw new ArgumentException("Er is al een tarief met deze ingangsdatum.");
         }
 
+        public static void Validate(this AddPetFeeRateRequest request, IEnumerable<PetFeeRate> existingRates)
+        {
+            if (existingRates.Any(rate => rate.ValidFrom == request.ValidFrom))
+                throw new ArgumentException("Er is al een tarief met deze ingangsdatum.");
+        }
+
         public static void Validate(this UpdateTypePricesRequest request, IEnumerable<AccommodationTypePrice> existingPrices, IEnumerable<Season> seasons)
         {
             if (request.SeasonPrices.Any(seasonPrice => !seasons.Any(season => season.Id == seasonPrice.SeasonId)))
