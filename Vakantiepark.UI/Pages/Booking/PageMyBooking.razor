@@ -80,20 +80,28 @@
                     </div>
                 </div>
 
-                <BookingDetails Booking="booking" />
+                <BookingDetails Booking="booking" Compact="InstalledApp" />
 
-                <h3 class="h5 mt-4 mb-3">Prijsspecificatie</h3>
-                <PriceSpecification Price="booking.ToPriceSpecification()" NumberOfNights="StayLabels.NumberOfNights(booking.ArrivalDate, booking.DepartureDate)" CancellationFee="booking.CancellationFee" />
-
-                <h3 class="h5 mt-4 mb-3">Betalingen</h3>
-                <PaymentSummary Booking="booking" />
-
-                @if (booking.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat)
+                @* US-68: the app on the phone only shows the stay; prices, payments and changes stay on the website. *@
+                @if (InstalledApp)
                 {
-                    <div class="mt-4">
-                        <DepositInstructions Amount="booking.Deposit" DueDate="booking.DepositDueDate" BookingNumber="@booking.BookingNumber"
-                                             BankAccountNumber="@booking.BankAccountNumber" BankAccountName="@booking.BankAccountName" />
-                    </div>
+                    <p class="text-muted-du small mt-3 mb-0">Prijs, betalingen en wijzigen vind je op de website onder Mijn boeking.</p>
+                }
+                else
+                {
+                    <h3 class="h5 mt-4 mb-3">Prijsspecificatie</h3>
+                    <PriceSpecification Price="booking.ToPriceSpecification()" NumberOfNights="StayLabels.NumberOfNights(booking.ArrivalDate, booking.DepartureDate)" CancellationFee="booking.CancellationFee" />
+
+                    <h3 class="h5 mt-4 mb-3">Betalingen</h3>
+                    <PaymentSummary Booking="booking" />
+
+                    @if (booking.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat)
+                    {
+                        <div class="mt-4">
+                            <DepositInstructions Amount="booking.Deposit" DueDate="booking.DepositDueDate" BookingNumber="@booking.BookingNumber"
+                                                 BankAccountNumber="@booking.BankAccountNumber" BankAccountName="@booking.BankAccountName" />
+                        </div>
+                    }
                 }
 
                 <h3 class="h5 mt-4 mb-3">Contact</h3>
@@ -105,7 +113,7 @@
                 }
 
                 @* A new booking waits for its deposit (US-46); the guest may still change or cancel it. *@
-                @if (booking.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat or BookingStatuses.Bevestigd)
+                @if (!InstalledApp && booking.Status is BookingStatuses.InAfwachtingVanAanbetaling or BookingStatuses.AanbetalingTeLaat or BookingStatuses.Bevestigd)
                 {
                     <h3 class="h5 mt-5 mb-3">Je boeking aanpassen</h3>
 
@@ -238,6 +246,10 @@
 
     [CascadingParameter]
     private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    // US-68: set by MainLayout when the page runs as the installed app.
+    [CascadingParameter(Name = "InstalledApp")]
+    private bool InstalledApp { get; set; }
 
     private readonly GuestLoginRequest request = new GuestLoginRequest();
     private MyBookingResponse? booking;
