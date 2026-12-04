@@ -23,7 +23,7 @@ namespace Vakantiepark.Application.Validations.Booking
                 throw new ArgumentException("De vertrekdatum moet na de aankomstdatum liggen.");
 
             if (numberOfGuests < 1)
-                throw new ArgumentException("Kies met hoeveel personen je komt.");
+                throw new ArgumentException(BookingRules.MinimumGuestsMessage);
 
             if (numberOfPets < 0)
                 throw new ArgumentException("Het aantal huisdieren kan niet negatief zijn.");
@@ -32,7 +32,14 @@ namespace Vakantiepark.Application.Validations.Booking
         public static void ValidatePetCount(int numberOfPets, int maximumNumberOfPets)
         {
             if (numberOfPets > maximumNumberOfPets)
-                throw new ArgumentException($"Dit verblijfstype staat maximaal {maximumNumberOfPets} {(maximumNumberOfPets == 1 ? "huisdier" : "huisdieren")} toe.");
+                throw new ArgumentException(BookingRules.MaximumPetsMessage(maximumNumberOfPets));
+        }
+
+        // US-66: too many persons is refused, also when the booking form is bypassed.
+        public static void ValidateGuestCount(int numberOfGuests, int maximumNumberOfGuests)
+        {
+            if (numberOfGuests > maximumNumberOfGuests)
+                throw new ArgumentException(BookingRules.MaximumGuestsMessage(maximumNumberOfGuests));
         }
 
         public static void Validate(this CreateBookingRequest request, DateOnly today)

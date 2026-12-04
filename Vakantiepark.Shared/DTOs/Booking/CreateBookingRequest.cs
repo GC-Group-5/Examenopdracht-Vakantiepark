@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Vakantiepark.Shared.Constants;
 
 namespace Vakantiepark.Shared.DTOs.Booking
 {
@@ -10,10 +11,11 @@ namespace Vakantiepark.Shared.DTOs.Booking
         public DateOnly ArrivalDate { get; set; }
         public DateOnly DepartureDate { get; set; }
 
-        [Range(1, 20, ErrorMessage = "Kies tussen 1 en 20 personen.")]
+        // The maximum depends on the accommodation, so the server checks it (US-66).
+        [Range(1, int.MaxValue, ErrorMessage = BookingRules.MinimumGuestsMessage)]
         public int NumberOfGuests { get; set; }
 
-        [Range(0, 10, ErrorMessage = "Kies maximaal 10 huisdieren.")]
+        [Range(0, int.MaxValue, ErrorMessage = "Het aantal huisdieren kan niet negatief zijn.")]
         public int NumberOfPets { get; set; }
 
         // From the search: only units that are wheelchair accessible may be picked.
