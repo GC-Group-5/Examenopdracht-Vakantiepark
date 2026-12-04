@@ -41,6 +41,7 @@ namespace Vakantiepark.Infrastructure
             services.AddScoped<IParkFacilityRepository, ParkFacilityRepository>();
             services.AddScoped<IBookingRepository, BookingRepository>();
             services.AddScoped<IAccommodationUnitRepository, AccommodationUnitRepository>();
+            services.AddScoped<IZoneRepository, ZoneRepository>();
             services.AddScoped<IAccommodationTypeRepository, AccommodationTypeRepository>();
             services.AddScoped<IFeatureRepository, FeatureRepository>();
             services.AddScoped<IUserRepository, UserRepository>();
