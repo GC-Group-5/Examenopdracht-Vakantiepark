@@ -23,6 +23,9 @@ namespace Vakantiepark.UI.Application.Services
         public async Task<ApiResponse<object>> AddTouristTaxRateAsync(AddTouristTaxRateRequest request)
             => await HttpService.PostAsync<object, AddTouristTaxRateRequest>("/ParkSettings/TouristTaxRates", request);
 
+        public async Task<ApiResponse<object>> AddPetFeeRateAsync(AddPetFeeRateRequest request)
+            => await HttpService.PostAsync<object, AddPetFeeRateRequest>("/ParkSettings/PetFeeRates", request);
+
         public async Task<ApiResponse<object>> CreateSeasonAsync(SaveSeasonRequest request)
             => await HttpService.PostAsync<object, SaveSeasonRequest>("/ParkSettings/Seasons", request);
 

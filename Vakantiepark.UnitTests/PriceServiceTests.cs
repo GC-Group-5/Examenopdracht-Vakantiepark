@@ -24,11 +24,13 @@ namespace Vakantiepark.UnitTests
         private const decimal StandaardPrijs = 90m;
         private const decimal AanbetalingsPercentage = 20m;
         private const decimal HuisdierSchoonmaak = 25m;
+        private const decimal HuisdierPerNacht = 5m;
 
         private readonly Mock<IAccommodationTypeRepository> _typeRepository = new();
         private readonly Mock<IRepository<Season>> _seasonRepository = new();
         private readonly Mock<IRepository<AccommodationTypePrice>> _priceRepository = new();
         private readonly Mock<IRepository<TouristTaxRate>> _taxRateRepository = new();
+        private readonly Mock<IRepository<PetFeeRate>> _petFeeRateRepository = new();
         private readonly Mock<IRepository<ParkSettings>> _parkSettingsRepository = new();
         private readonly Guid _typeId;
         private readonly PriceService _sut;
@@ -61,6 +63,7 @@ namespace Vakantiepark.UnitTests
             _seasonRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([voorjaar, pinksteren, zomer, herfst, kerst]);
             _priceRepository.Setup(x => x.GetAllAsync()).ReturnsAsync(prices);
             _taxRateRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([TaxRate(Belasting, new DateOnly(2026, 1, 1))]);
+            _petFeeRateRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([PetRate(HuisdierPerNacht, new DateOnly(2026, 1, 1))]);
             _parkSettingsRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([ParkSettings()]);
 
             _sut = new PriceService(
@@ -68,6 +71,7 @@ namespace Vakantiepark.UnitTests
                 _seasonRepository.Object,
                 _priceRepository.Object,
                 _taxRateRepository.Object,
+                _petFeeRateRepository.Object,
                 _parkSettingsRepository.Object);
         }
 
@@ -88,6 +92,51 @@ namespace Vakantiepark.UnitTests
                 "berk-4", new DateOnly(2026, 7, 10), new DateOnly(2026, 7, 17), 4, 0, 2);
 
             Assert.Equal(HuisdierSchoonmaak, price.PetCleaningFee);
+            // The cleaning fee once, plus 2 pets × 7 nights × 5,00 pet fee.
+            Assert.Equal(936m + HuisdierSchoonmaak + 70m, price.TotalPrice);
+        }
+
+        [Fact]
+        public async Task CalculateAsync_NoPets_AddsNoPetFee()
+        {
+            PriceSpecificationResponse price = await _sut.CalculateAsync("berk-4", new DateOnly(2026, 7, 10), new DateOnly(2026, 7, 17), 4, 0, 0);
+
+            Assert.Equal(0m, price.PetFee);
+        }
+
+        [Fact]
+        public async Task CalculateAsync_TwoPets_AddsRatePerPetPerNight()
+        {
+            PriceSpecificationResponse price = await _sut.CalculateAsync("berk-4", new DateOnly(2026, 7, 10), new DateOnly(2026, 7, 17), 4, 0, 2);
+
+            // 2 pets × 7 nights × 5,00.
+            Assert.Equal(70m, price.PetFee);
+            Assert.Equal(936m + HuisdierSchoonmaak + 70m, price.TotalPrice);
+        }
+
+        [Fact]
+        public async Task CalculateAsync_StayAcrossPetRateChange_UsesTheRateOfEachNight()
+        {
+            _petFeeRateRepository.Setup(x => x.GetAllAsync()).ReturnsAsync(
+            [
+                PetRate(HuisdierPerNacht, new DateOnly(2026, 1, 1)),
+                PetRate(7m, new DateOnly(2026, 7, 14)),
+            ]);
+
+            PriceSpecificationResponse price = await _sut.CalculateAsync("berk-4", new DateOnly(2026, 7, 10), new DateOnly(2026, 7, 17), 4, 0, 1);
+
+            // 10 to 13 July: 4 nights × 5,00; 14 to 16 July: 3 nights × 7,00.
+            Assert.Equal(41m, price.PetFee);
+        }
+
+        [Fact]
+        public async Task CalculateAsync_NoPetRateSet_AddsNoPetFee()
+        {
+            _petFeeRateRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
+
+            PriceSpecificationResponse price = await _sut.CalculateAsync("berk-4", new DateOnly(2026, 7, 10), new DateOnly(2026, 7, 17), 4, 0, 2);
+
+            Assert.Equal(0m, price.PetFee);
             Assert.Equal(936m + HuisdierSchoonmaak, price.TotalPrice);
         }
 
@@ -277,6 +326,13 @@ namespace Vakantiepark.UnitTests
         {
             Id = Guid.NewGuid(),
             AmountPerPersonPerNight = amount,
+            ValidFrom = validFrom,
+        };
+
+        private static PetFeeRate PetRate(decimal amount, DateOnly validFrom) => new()
+        {
+            Id = Guid.NewGuid(),
+            AmountPerPetPerNight = amount,
             ValidFrom = validFrom,
         };
 

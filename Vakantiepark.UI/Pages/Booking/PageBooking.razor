@@ -211,6 +211,11 @@
                                     <dt class="col-sm-4">Schoonmaakkosten huisdieren</dt>
                                     <dd class="col-sm-8">@quote.Price.PetCleaningFee.ToString("C")</dd>
                                 }
+                                @if (quote.Price.PetFee > 0m)
+                                {
+                                    <dt class="col-sm-4">Huisdiervergoeding</dt>
+                                    <dd class="col-sm-8">@quote.Price.PetFee.ToString("C")</dd>
+                                }
 
                                 @if (request.WheelchairAccessible)
                                 {

@@ -12,6 +12,7 @@ Reisgezelschap: {{NumberOfGuests}}: {{Party}}
 
 PRIJS
 Oude prijs:   {{OldTotalPrice}}
+Huisdiervergoeding: {{PetFee}}
 Nieuwe prijs: {{NewTotalPrice}}
 Aanbetaling:  {{Deposit}}
 Borg (retour bij vertrek): {{SecurityDeposit}}

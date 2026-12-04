@@ -26,6 +26,7 @@ namespace Vakantiepark.Application.Helpers
             AccommodationType type,
             NightPriceCalculator nightPrices,
             List<TouristTaxRate> taxRates,
+            List<PetFeeRate> petFeeRates,
             ParkSettings settings,
             DateOnly arrivalDate,
             DateOnly departureDate,
@@ -41,9 +42,13 @@ namespace Vakantiepark.Application.Helpers
             List<TouristTaxRate> ratesByDate = taxRates
                 .OrderBy(rate => rate.ValidFrom)
                 .ToList();
+            List<PetFeeRate> petRatesByDate = petFeeRates
+                .OrderBy(rate => rate.ValidFrom)
+                .ToList();
             int personsPayingTax = numberOfGuests - numberOfChildrenUnder12;
             decimal accommodationPrice = 0m;
             decimal touristTax = 0m;
+            decimal petFee = 0m;
 
             // The departure day is excluded: that night is not billed.
             for (DateOnly night = arrivalDate; night < departureDate; night = night.AddDays(1))
@@ -55,16 +60,21 @@ namespace Vakantiepark.Application.Helpers
                     ?? throw new InvalidOperationException($"Voor de nacht van {night:dd-MM-yyyy} is nog geen geldig toeristenbelastingtarief ingesteld.");
 
                 touristTax += personsPayingTax * taxRate.AmountPerPersonPerNight;
+
+                // US-69: the same rule per pet; a night before the first rate costs nothing extra.
+                PetFeeRate? petRate = petRatesByDate.LastOrDefault(rate => rate.ValidFrom <= night);
+                petFee += numberOfPets * (petRate?.AmountPerPetPerNight ?? 0m);
             }
 
             decimal petCleaningFee = numberOfPets > 0 ? settings.PetCleaningFee : 0m;
-            decimal totalPrice = accommodationPrice + type.CleaningFee + petCleaningFee + touristTax;
+            decimal totalPrice = accommodationPrice + type.CleaningFee + petCleaningFee + petFee + touristTax;
 
             return new PriceSpecificationResponse
             {
                 AccommodationPrice = accommodationPrice,
                 CleaningFee = type.CleaningFee,
                 PetCleaningFee = petCleaningFee,
+                PetFee = petFee,
                 TouristTax = touristTax,
                 TotalPrice = totalPrice,
                 // Every stay, camping pitches included (client review of 19 November).

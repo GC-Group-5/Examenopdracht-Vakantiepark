@@ -14,6 +14,7 @@ namespace Vakantiepark.Application.Services
     {
         private readonly IRepository<ParkSettings> ParkSettingsRepository;
         private readonly IRepository<TouristTaxRate> TouristTaxRateRepository;
+        private readonly IRepository<PetFeeRate> PetFeeRateRepository;
         private readonly IRepository<Season> SeasonRepository;
         private readonly IRepository<AccommodationTypePrice> PriceRepository;
         private readonly IAccommodationTypeRepository TypeRepository;
@@ -21,12 +22,14 @@ namespace Vakantiepark.Application.Services
         public ParkSettingsService(
             IRepository<ParkSettings> parkSettingsRepository,
             IRepository<TouristTaxRate> touristTaxRateRepository,
+            IRepository<PetFeeRate> petFeeRateRepository,
             IRepository<Season> seasonRepository,
             IRepository<AccommodationTypePrice> priceRepository,
             IAccommodationTypeRepository typeRepository)
         {
             ParkSettingsRepository = parkSettingsRepository;
             TouristTaxRateRepository = touristTaxRateRepository;
+            PetFeeRateRepository = petFeeRateRepository;
             SeasonRepository = seasonRepository;
             PriceRepository = priceRepository;
             TypeRepository = typeRepository;
@@ -42,6 +45,10 @@ namespace Vakantiepark.Application.Services
             {
                 Rules = settings.ToRequest(),
                 TouristTaxRates = (await TouristTaxRateRepository.GetAllAsync())
+                    .OrderBy(rate => rate.ValidFrom)
+                    .Select(rate => rate.ToRequest())
+                    .ToList(),
+                PetFeeRates = (await PetFeeRateRepository.GetAllAsync())
                     .OrderBy(rate => rate.ValidFrom)
                     .Select(rate => rate.ToRequest())
                     .ToList(),
@@ -69,6 +76,17 @@ namespace Vakantiepark.Application.Services
             await TouristTaxRateRepository.AddAsync(new TouristTaxRate
             {
                 AmountPerPersonPerNight = request.AmountPerPersonPerNight!.Value,
+                ValidFrom = request.ValidFrom!.Value,
+            });
+        }
+
+        public async Task AddPetFeeRateAsync(AddPetFeeRateRequest request)
+        {
+            request.Validate(await PetFeeRateRepository.GetAllAsync());
+
+            await PetFeeRateRepository.AddAsync(new PetFeeRate
+            {
+                AmountPerPetPerNight = request.AmountPerPetPerNight!.Value,
                 ValidFrom = request.ValidFrom!.Value,
             });
         }

@@ -261,6 +261,7 @@ namespace Vakantiepark.Application.Services
             booking.AccommodationPrice = newPrice.AccommodationPrice;
             booking.CleaningFee = newPrice.CleaningFee;
             booking.PetCleaningFee = newPrice.PetCleaningFee;
+            booking.PetFee = newPrice.PetFee;
             booking.TouristTax = newPrice.TouristTax;
             booking.TotalPrice = newPrice.TotalPrice;
             booking.Deposit = newPrice.Deposit;
@@ -699,6 +700,7 @@ namespace Vakantiepark.Application.Services
                     ["AccommodationPrice"] = booking.AccommodationPrice.ToString("C", dutch),
                     ["CleaningFee"] = booking.CleaningFee.ToString("C", dutch),
                     ["PetCleaningFee"] = booking.PetCleaningFee.ToString("C", dutch),
+                    ["PetFee"] = booking.PetFee.ToString("C", dutch),
                     ["TouristTax"] = booking.TouristTax.ToString("C", dutch),
                     ["TotalPrice"] = booking.TotalPrice.ToString("C", dutch),
                     ["SecurityDeposit"] = booking.SecurityDeposit.ToString("C", dutch),
@@ -792,6 +794,7 @@ namespace Vakantiepark.Application.Services
                     ["Party"] = party,
                     ["OldTotalPrice"] = oldTotalPrice.ToString("C", dutch),
                     ["NewTotalPrice"] = booking.TotalPrice.ToString("C", dutch),
+                    ["PetFee"] = booking.PetFee.ToString("C", dutch),
                     ["SecurityDeposit"] = booking.SecurityDeposit.ToString("C", dutch),
                     ["Deposit"] = booking.Deposit.ToString("C", dutch),
                     ["MyBookingUrl"] = $"{FrontendSettings.BaseUrl.TrimEnd('/')}/mijn-boeking/{booking.AccessToken}"

@@ -13,6 +13,7 @@ namespace Vakantiepark.UnitTests
     {
         private readonly Mock<IRepository<ParkSettings>> _settingsRepository = new();
         private readonly Mock<IRepository<TouristTaxRate>> _taxRepository = new();
+        private readonly Mock<IRepository<PetFeeRate>> _petFeeRepository = new();
         private readonly Mock<IRepository<Season>> _seasonRepository = new();
         private readonly Mock<IRepository<AccommodationTypePrice>> _priceRepository = new();
         private readonly Mock<IAccommodationTypeRepository> _typeRepository = new();
@@ -35,12 +36,13 @@ namespace Vakantiepark.UnitTests
 
             _settingsRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([_settings]);
             _taxRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([new TouristTaxRate { ValidFrom = new DateOnly(2026, 1, 1), AmountPerPersonPerNight = 2.5m }]);
+            _petFeeRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([new PetFeeRate { ValidFrom = new DateOnly(2026, 1, 1), AmountPerPetPerNight = 5m }]);
             _seasonRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([_summer, _spring]);
             _seasonRepository.Setup(x => x.GetByIdAsync(_summer.Id)).ReturnsAsync(_summer);
             _priceRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([_summerPrice]);
             _typeRepository.Setup(x => x.GetBySlugAsync(_type.Slug)).ReturnsAsync(_type);
 
-            _sut = new ParkSettingsService(_settingsRepository.Object, _taxRepository.Object, _seasonRepository.Object, _priceRepository.Object, _typeRepository.Object);
+            _sut = new ParkSettingsService(_settingsRepository.Object, _taxRepository.Object, _petFeeRepository.Object, _seasonRepository.Object, _priceRepository.Object, _typeRepository.Object);
         }
 
         [Fact]
@@ -118,6 +120,27 @@ namespace Vakantiepark.UnitTests
 
             Assert.Equal("Er is al een tarief met deze ingangsdatum.", exception.Message);
             _taxRepository.Verify(x => x.AddAsync(It.IsAny<TouristTaxRate>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AddPetFeeRateAsync_NewValidFrom_SavesTheRate()
+        {
+            AddPetFeeRateRequest request = new AddPetFeeRateRequest { AmountPerPetPerNight = 6m, ValidFrom = new DateOnly(2027, 1, 1) };
+
+            await _sut.AddPetFeeRateAsync(request);
+
+            _petFeeRepository.Verify(x => x.AddAsync(It.Is<PetFeeRate>(rate => rate.AmountPerPetPerNight == 6m && rate.ValidFrom == new DateOnly(2027, 1, 1))), Times.Once);
+        }
+
+        [Fact]
+        public async Task AddPetFeeRateAsync_SameValidFromAsExisting_ThrowsArgumentException()
+        {
+            AddPetFeeRateRequest request = new AddPetFeeRateRequest { AmountPerPetPerNight = 6m, ValidFrom = new DateOnly(2026, 1, 1) };
+
+            ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.AddPetFeeRateAsync(request));
+
+            Assert.Equal("Er is al een tarief met deze ingangsdatum.", exception.Message);
+            _petFeeRepository.Verify(x => x.AddAsync(It.IsAny<PetFeeRate>()), Times.Never);
         }
 
         [Fact]

@@ -65,6 +65,7 @@ namespace Vakantiepark.Application.Services
         private readonly IRepository<Season> SeasonRepository;
         private readonly IRepository<AccommodationTypePrice> PriceRepository;
         private readonly IRepository<TouristTaxRate> TouristTaxRateRepository;
+        private readonly IRepository<PetFeeRate> PetFeeRateRepository;
         private readonly IRepository<ParkSettings> ParkSettingsRepository;
         private readonly IRepository<MaintenancePeriod> MaintenancePeriodRepository;
         private readonly IUserRepository UserRepository;
@@ -82,6 +83,7 @@ namespace Vakantiepark.Application.Services
             IRepository<Season> seasonRepository,
             IRepository<AccommodationTypePrice> priceRepository,
             IRepository<TouristTaxRate> touristTaxRateRepository,
+            IRepository<PetFeeRate> petFeeRateRepository,
             IRepository<ParkSettings> parkSettingsRepository,
             IRepository<MaintenancePeriod> maintenancePeriodRepository,
             IUserRepository userRepository,
@@ -98,6 +100,7 @@ namespace Vakantiepark.Application.Services
             SeasonRepository = seasonRepository;
             PriceRepository = priceRepository;
             TouristTaxRateRepository = touristTaxRateRepository;
+            PetFeeRateRepository = petFeeRateRepository;
             ParkSettingsRepository = parkSettingsRepository;
             MaintenancePeriodRepository = maintenancePeriodRepository;
             UserRepository = userRepository;
@@ -148,6 +151,7 @@ namespace Vakantiepark.Application.Services
                 Seasons = seasons,
                 Prices = prices,
                 TaxRates = (await TouristTaxRateRepository.GetAllAsync()).ToList(),
+                PetFeeRates = (await PetFeeRateRepository.GetAllAsync()).ToList(),
                 Settings = settings,
                 // US-58: demo swim blocks follow the pool schedule, so closed days get no blocks.
                 PoolRules = PoolRules.From(settings, await WeekdayRepository.GetAllAsync(), await ExceptionRepository.GetAllAsync()),
@@ -295,7 +299,7 @@ namespace Vakantiepark.Application.Services
             CreateBookingRequest request = CreateParty(demo, unit, arrival, departure);
             int childrenUnder12 = request.CoTravellers.CountChildrenUnder12(arrival);
             PriceSpecificationResponse price = StayPriceCalculator.Calculate(
-                unit.Type, NightPrices(demo, unit.Type), demo.TaxRates, demo.Settings, arrival, departure, request.NumberOfGuests, childrenUnder12, request.NumberOfPets);
+                unit.Type, NightPrices(demo, unit.Type), demo.TaxRates, demo.PetFeeRates, demo.Settings, arrival, departure, request.NumberOfGuests, childrenUnder12, request.NumberOfPets);
 
             string bookingNumber = BookingNumberGenerator.Generate();
             while (!bookingNumbers.Add(bookingNumber))
@@ -540,6 +544,7 @@ namespace Vakantiepark.Application.Services
             public required List<Season> Seasons { get; init; }
             public required List<AccommodationTypePrice> Prices { get; init; }
             public required List<TouristTaxRate> TaxRates { get; init; }
+            public required List<PetFeeRate> PetFeeRates { get; init; }
             public required ParkSettings Settings { get; init; }
             public required PoolRules PoolRules { get; init; }
             public required List<Booking> ExistingBookings { get; init; }

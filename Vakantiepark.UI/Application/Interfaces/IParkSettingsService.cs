@@ -9,6 +9,7 @@ namespace Vakantiepark.UI.Application.Interfaces
         Task<ApiResponse<ParkSettingsResponse>> GetAsync();
         Task<ApiResponse<object>> UpdateAsync(UpdateParkSettingsRequest request);
         Task<ApiResponse<object>> AddTouristTaxRateAsync(AddTouristTaxRateRequest request);
+        Task<ApiResponse<object>> AddPetFeeRateAsync(AddPetFeeRateRequest request);
         Task<ApiResponse<object>> CreateSeasonAsync(SaveSeasonRequest request);
         Task<ApiResponse<object>> UpdateSeasonAsync(Guid id, SaveSeasonRequest request);
         Task<ApiResponse<object>> DeleteSeasonAsync(Guid id);

@@ -8,6 +8,10 @@
         {
             <tr><td>Schoonmaakkosten huisdieren</td><td class="text-end">@Price.PetCleaningFee.ToString("C")</td></tr>
         }
+        @if (Price.PetFee > 0m)
+        {
+            <tr><td>Huisdiervergoeding (per huisdier per nacht)</td><td class="text-end">@Price.PetFee.ToString("C")</td></tr>
+        }
         <tr>
             <td>Toeristenbelasting@(TaxedGuests is int taxed ? $" ({taxed} × {NumberOfNights}, vanaf {BookingRules.TouristTaxMinimumAge} jaar)" : "")</td>
             <td class="text-end">@Price.TouristTax.ToString("C")</td>
