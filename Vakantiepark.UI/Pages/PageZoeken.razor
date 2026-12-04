@@ -32,8 +32,7 @@
                             <label class="form-label fw-semibold" for="search-category">Soort verblijf</label>
                             <select id="search-category" class="form-select" @bind="SelectedCategory" @bind:after="OnCategoryChanged">
                                 <option value="">Alles</option>
-                                <option value="HolidayHome">Vakantiewoningen</option>
-                                <option value="CampingPitch">Kampeerplaatsen</option>
+                                <CategoryOptions />
                             </select>
                         </div>
                         <div class="col-12">

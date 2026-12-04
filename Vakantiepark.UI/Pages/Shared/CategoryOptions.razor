@@ -1,0 +1,14 @@
+@* The two categories as options in a select, with the values the API expects; used wherever a category is chosen. *@
+@foreach ((string value, string label) in All)
+{
+    <option value="@value">@label</option>
+}
+
+@code {
+    // Also the headings on the zones page (US-31), so the names are only written here.
+    public static readonly (string Value, string Label)[] All =
+    [
+        ("HolidayHome", "Vakantiewoningen"),
+        ("CampingPitch", "Kampeerplaatsen"),
+    ];
+}
