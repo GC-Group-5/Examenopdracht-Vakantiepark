@@ -142,28 +142,18 @@
 
 @if (pendingCancel is MySwimReservationResponse cancelling)
 {
-    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="cancel-swim-title"
-         @onkeydown="OnModalKey">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 id="cancel-swim-title" class="modal-title h5">Annuleren?</h2>
-                    <button type="button" class="btn-close" aria-label="Sluiten" @onclick="CancelCancel" disabled="@isBusy"></button>
-                </div>
-                <div class="modal-body">
-                    <p>Weet je zeker dat je je zwemmoment van <strong>@cancelling.Date.ToString(DateFormats.DayAndDate)</strong> om <strong>@cancelling.StartTime.ToString(DateFormats.Time)</strong> wilt annuleren?</p>
-                    <p class="mb-0 text-muted-du">De plekken voor @PeopleLabel(cancelling.NumberOfPeople) zijn meteen weer vrij voor andere gasten.</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-du-light" @onclick="CancelCancel" disabled="@isBusy">Terug</button>
-                    <button type="button" id="confirm-cancel-swim" class="btn btn-du-light text-danger" @ref=confirmButton @onclick="ConfirmCancelAsync" disabled="@isBusy">
-                        @(isBusy ? "Bezig…" : "Ja, annuleren")
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="modal-backdrop show"></div>
+    <Modal Title="Annuleren?" OnClose="CancelCancel" Busy="isBusy" FocusOnOpen="() => confirmButton">
+        <ChildContent>
+            <p>Weet je zeker dat je je zwemmoment van <strong>@cancelling.Date.ToString(DateFormats.DayAndDate)</strong> om <strong>@cancelling.StartTime.ToString(DateFormats.Time)</strong> wilt annuleren?</p>
+            <p class="mb-0 text-muted-du">De plekken voor @PeopleLabel(cancelling.NumberOfPeople) zijn meteen weer vrij voor andere gasten.</p>
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn btn-du-light" @onclick="CancelCancel" disabled="@isBusy">Terug</button>
+            <button type="button" id="confirm-cancel-swim" class="btn btn-du-light text-danger" @ref=confirmButton @onclick="ConfirmCancelAsync" disabled="@isBusy">
+                @(isBusy ? "Bezig…" : "Ja, annuleren")
+            </button>
+        </Footer>
+    </Modal>
 }
 
 @code {
@@ -187,7 +177,6 @@
 
     private MySwimReservationResponse? pendingCancel;
     private ElementReference confirmButton;
-    private bool modalFocused;
 
     private MySwimReservationResponse? movingReservation;
     private List<DateOnly>? moveDays;
@@ -267,10 +256,7 @@
     }
 
     private void CancelCancel()
-    {
-        pendingCancel = null;
-        modalFocused = false;
-    }
+        => pendingCancel = null;
 
     private async Task ConfirmCancelAsync()
     {
@@ -281,7 +267,6 @@
         ApiResponse<MySwimReservationsResponse> response = await SwimSlotService.CancelMyReservationAsync(item.Id);
         isBusy = false;
         pendingCancel = null;
-        modalFocused = false;
 
         if (!response.Succeeded || response.Value is null)
         {
@@ -292,23 +277,6 @@
         reservations = response.Value;
         await KeepForOfflineAsync();
         successMessage = "Je reservering is geannuleerd. De plek is meteen weer vrij voor andere gasten.";
-    }
-
-    // Escape closes the popup, as it does in a Bootstrap dialog. The dialog takes focus when it
-    // opens, so keyboard users land straight on the confirmation buttons.
-    private void OnModalKey(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape" && !isBusy)
-            CancelCancel();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (pendingCancel is not null && !modalFocused)
-        {
-            await confirmButton.FocusAsync();
-            modalFocused = true;
-        }
     }
 
     private async Task StartMoveAsync(MySwimReservationResponse item)

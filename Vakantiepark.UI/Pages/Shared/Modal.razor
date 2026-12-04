@@ -1,0 +1,60 @@
+@* A Bootstrap popup without Bootstrap's JavaScript: it shows while the page renders it. Escape and the cross close it,
+   as in a Bootstrap dialog, and it takes focus when it opens so keyboard users start inside it. *@
+<div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="@TitleId" @ref="dialog" @onkeydown="OnKey">
+    <div class="modal-dialog modal-dialog-centered @DialogClass">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="@TitleId" class="modal-title h5">@Title</h2>
+                <button type="button" class="btn-close" aria-label="Sluiten" @onclick="OnClose" disabled="@Busy"></button>
+            </div>
+            <div class="modal-body">@ChildContent</div>
+            @if (Footer is not null)
+            {
+                <div class="modal-footer">@Footer</div>
+            }
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop show"></div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    // While true, the popup can't be closed (a save is running).
+    [Parameter]
+    public bool Busy { get; set; }
+
+    // Extra classes for the dialog, e.g. "modal-lg modal-dialog-scrollable" for a long form.
+    [Parameter]
+    public string? DialogClass { get; set; }
+
+    // The element to focus when it opens, e.g. the confirm button; the popup itself when empty.
+    // A function, because the element only exists once the popup has rendered.
+    [Parameter]
+    public Func<ElementReference>? FocusOnOpen { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    private readonly string TitleId = $"modal-{Guid.NewGuid():N}";
+    private ElementReference dialog;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await (FocusOnOpen?.Invoke() ?? dialog).FocusAsync();
+    }
+
+    private async Task OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape" && !Busy)
+            await OnClose.InvokeAsync();
+    }
+}

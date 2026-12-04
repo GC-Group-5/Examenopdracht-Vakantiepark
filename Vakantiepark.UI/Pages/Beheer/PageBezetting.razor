@@ -30,8 +30,7 @@
                     <label class="form-label fw-semibold" for="occupancy-category">Soort verblijf</label>
                     <select id="occupancy-category" class="form-select" @bind="category" @bind:after="ClearTypeOutsideCategory">
                         <option value="">Alle soorten</option>
-                        <option value="HolidayHome">Vakantiewoningen</option>
-                        <option value="CampingPitch">Kampeerplaatsen</option>
+                        <CategoryOptions />
                     </select>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">

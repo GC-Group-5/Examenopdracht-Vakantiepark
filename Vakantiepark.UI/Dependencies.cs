@@ -50,6 +50,7 @@ namespace Vakantiepark.UI
             services.AddScoped<IMaintenanceService, MaintenanceService>();
             services.AddScoped<IReservationService, ReservationService>();
             services.AddScoped<IParkFacilityService, ParkFacilityService>();
+            services.AddScoped<IZoneService, ZoneService>();
             services.AddScoped<IOccupancyService, OccupancyService>();
             services.AddScoped<IParkSettingsService, ParkSettingsService>();
             services.AddScoped<IUserService, UserService>();

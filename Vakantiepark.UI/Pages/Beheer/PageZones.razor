@@ -1,0 +1,302 @@
+@page "/beheer/zones"
+@attribute [Authorize(Roles = Roles.Beheerder)]
+@inject IZoneService ZoneService
+@inject ISearchService SearchService
+
+<PageTitle>Zones beheren | Vakantiepark D'r op Uut</PageTitle>
+
+<section class="page-head">
+    <div class="container">
+        <div class="eyebrow">Beheeromgeving</div>
+        <h1 class="page-title mt-2">Zones beheren</h1>
+        <p class="page-intro mt-3 mb-0">De ligging op het park. Gasten kiezen bij het zoeken een voorkeurszone. Wijzigingen gelden direct.</p>
+        <a class="btn btn-du-light mt-3" href="beheer">Terug naar beheer</a>
+    </div>
+</section>
+
+<section class="section-pad">
+    <div class="container">
+        @if (errorMessage is not null)
+        {
+            <div class="alert alert-danger" role="alert">@errorMessage</div>
+        }
+        @if (successMessage is not null)
+        {
+            <div class="alert alert-success" role="status">@successMessage</div>
+        }
+
+        <LoadState TValue="List<ZoneResponse>" Value="zones" ErrorMessage="@loadError" Context="loadedZones">
+            @if (loadedZones.Find(zone => zone.Id == selectedId) is ZoneResponse selected)
+            {
+                List<AccommodationResponse> inZone = accommodations.Where(accommodation => accommodation.ZoneId == selected.Id).ToList();
+                List<AccommodationResponse> elsewhere = accommodations.Where(accommodation => accommodation.Category == selected.Category && accommodation.ZoneId != selected.Id).ToList();
+                List<ZoneResponse> otherZones = loadedZones.Where(zone => zone.Category == selected.Category && zone.Id != selected.Id).ToList();
+
+                <div class="detail-meta-card">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        @if (isEditing)
+                        {
+                            <div class="input-group input-group-sm w-auto">
+                                <input class="form-control" @bind="editName" maxlength="40" aria-label="Naam van de zone" disabled="@isBusy" />
+                                <button type="button" class="btn btn-du" @onclick="() => RenameAsync(selected)" disabled="@isBusy">Opslaan</button>
+                                <button type="button" class="btn btn-du-light" @onclick="() => isEditing = false" disabled="@isBusy">Annuleren</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <h2 class="h5 mb-0">@selected.Name <span class="badge rounded-pill text-bg-light border fw-normal align-middle">@FormatCategory.Format(selected.Category)</span></h2>
+                        }
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (confirmDelete)
+                            {
+                                <span class="small align-self-center">Zone verwijderen?</span>
+                                <button type="button" class="btn btn-du-light btn-sm text-danger" @onclick="() => DeleteAsync(selected)" disabled="@isBusy">Ja</button>
+                                <button type="button" class="btn btn-du-light btn-sm" @onclick="() => confirmDelete = false" disabled="@isBusy">Nee</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-du-light btn-sm" @onclick="() => StartEdit(selected)" disabled="@(isBusy || isEditing)">Wijzigen</button>
+                                @* A zone with accommodations can't be removed; the server refuses it too. *@
+                                <button type="button" class="btn btn-du-light btn-sm text-danger" @onclick="() => confirmDelete = true" disabled="@(isBusy || inZone.Count > 0)"
+                                        title="@(inZone.Count > 0 ? "Haal eerst de accommodaties uit deze zone" : null)">Verwijderen</button>
+                                <button type="button" class="btn btn-du-light btn-sm" @onclick="CloseDetails" disabled="@isBusy">Terug naar zones</button>
+                            }
+                        </div>
+                    </div>
+
+                      @* Search and add in one: typing filters the accommodations of this category in other zones; a click adds one. *@
+                    <input type="search" class="form-control form-control-sm" placeholder="Accommodatie toevoegen: zoek op code, verblijf of zone"
+                           @bind="addSearch" @bind:event="oninput" aria-label="Accommodatie zoeken om toe te voegen" disabled="@isBusy" />
+                    @if (addSearch.Trim() != "")
+                    {
+                        List<AccommodationResponse> matches = elsewhere.Where(accommodation => Contains(accommodation.Code, addSearch) || Contains(accommodation.TypeName, addSearch) || Contains(accommodation.Zone, addSearch)).Take(MaxMatches).ToList();
+                        <div class="list-group list-group-flush border rounded-bottom">
+                            @foreach (AccommodationResponse accommodation in matches)
+                            {
+                                <button type="button" class="list-group-item list-group-item-action py-1 small" @onclick="() => LinkAsync(selected.Id, accommodation.Code)" disabled="@isBusy">
+                                    <strong>@accommodation.Code</strong> · @accommodation.TypeName <span class="text-muted-du">(nu @accommodation.Zone)</span>
+                                </button>
+                            }
+                            @if (matches.Count == 0)
+                            {
+                                <div class="list-group-item py-1 small text-muted-du">Geen accommodatie gevonden.</div>
+                            }
+                        </div>
+                    }
+                    <br/>
+                    <table class="table table-sm align-middle admin-table">
+                        <thead>
+                            <tr><th>Code</th><th>Verblijf</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (AccommodationResponse accommodation in inZone)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@accommodation.Code</td>
+                                    <td>@accommodation.TypeName</td>
+                                    <td class="text-end">
+                                        @* An accommodation always lies in a zone, so removing it means choosing where it goes. *@
+                                        @if (removingCode == accommodation.Code)
+                                        {
+                                            <div class="input-group input-group-sm justify-content-end">
+                                                <select class="form-select flex-grow-0 w-auto" @bind="targetZoneId" aria-label="Naar zone" disabled="@isBusy">
+                                                    <option value="">Naar zone…</option>
+                                                    @foreach (ZoneResponse zone in otherZones)
+                                                    {
+                                                        <option value="@zone.Id">@zone.Name</option>
+                                                    }
+                                                </select>
+                                                <button type="button" class="btn btn-du" @onclick="() => LinkAsync(targetZoneId, accommodation.Code)" disabled="@(isBusy || targetZoneId is null)">OK</button>
+                                                <button type="button" class="btn btn-du-light" @onclick="() => removingCode = null" disabled="@isBusy">Annuleren</button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-du-light btn-sm text-danger" @onclick="() => StartRemove(accommodation)" disabled="@(isBusy || otherZones.Count == 0)"
+                                                    title="@(otherZones.Count == 0 ? "Er is geen andere zone in deze categorie" : null)">Verwijderen</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (inZone.Count == 0)
+                            {
+                                <tr><td colspan="3" class="text-muted-du">Nog geen accommodaties in deze zone.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+
+                  
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <input type="search" class="form-control form-control-sm w-auto flex-grow-1" placeholder="Zoek een zone" @bind="search" @bind:event="oninput" aria-label="Zoek een zone" />
+                    <button type="button" class="btn btn-du btn-sm" @onclick="() => isAdding = true" disabled="@(isBusy || isAdding)">Nieuwe zone</button>
+                </div>
+
+                @if (isAdding)
+                {
+                    <div class="input-group input-group-sm mb-3">
+                        <input class="form-control" placeholder="Naam" maxlength="40" @bind="newZone.Name" aria-label="Naam van de nieuwe zone" disabled="@isBusy" />
+                        <select class="form-select flex-grow-0 w-auto" @bind="newZone.Category" aria-label="Categorie" disabled="@isBusy">
+                            <option value="">Categorie…</option>
+                            <CategoryOptions />
+                        </select>
+                        <button type="button" class="btn btn-du" @onclick="CreateAsync" disabled="@isBusy">Opslaan</button>
+                        <button type="button" class="btn btn-du-light" @onclick="() => isAdding = false" disabled="@isBusy">Annuleren</button>
+                    </div>
+                }
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle admin-table">
+                        <thead>
+                            <tr><th>Zone</th><th>Categorie</th><th>Accommodaties</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (ZoneResponse zone in loadedZones.Where(zone => Contains(zone.Name, search)))
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@zone.Name</td>
+                                    <td>@FormatCategory.Format(zone.Category)</td>
+                                    <td>@zone.NumberOfAccommodations</td>
+                                    <td class="text-end"><button type="button" class="btn btn-du-light btn-sm" @onclick="() => OpenDetails(zone)">Details</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </LoadState>
+    </div>
+</section>
+
+@code {
+    private const string LoadFailedMessage = "De zones konden niet worden opgehaald. Probeer het opnieuw.";
+    private const string FailedMessage = "Dat is niet gelukt. Probeer het opnieuw.";
+    private const int MaxMatches = 8;
+
+    private List<ZoneResponse>? zones;
+    private List<AccommodationResponse> accommodations = [];
+    private string? loadError;
+    private string? errorMessage;
+    private string? successMessage;
+    private bool isBusy;
+
+    // Overview
+    private string search = "";
+    private bool isAdding;
+    private SaveZoneRequest newZone = new SaveZoneRequest();
+
+    // Details of one zone
+    private Guid? selectedId;
+    private bool isEditing;
+    private string editName = "";
+    private bool confirmDelete;
+    private string addSearch = "";
+    private string? removingCode;
+    private Guid? targetZoneId;
+
+    protected override async Task OnInitializedAsync()
+        => await RefreshAsync();
+
+    // The counts and the zone of each accommodation are read again after every change.
+    private async Task RefreshAsync()
+    {
+        ApiResponse<List<ZoneResponse>> zoneResponse = await ZoneService.GetAllAsync();
+        ApiResponse<List<AccommodationResponse>> accommodationResponse = await SearchService.GetAccommodationsAsync();
+
+        bool succeeded = zoneResponse.Succeeded && accommodationResponse.Succeeded;
+        zones = succeeded ? zoneResponse.Value : null;
+        accommodations = succeeded ? accommodationResponse.Value ?? [] : [];
+        loadError = succeeded ? null : zoneResponse.Message ?? accommodationResponse.Message ?? LoadFailedMessage;
+    }
+
+    private void OpenDetails(ZoneResponse zone)
+    {
+        CloseDetails();
+        selectedId = zone.Id;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void CloseDetails()
+    {
+        selectedId = null;
+        isEditing = false;
+        confirmDelete = false;
+        addSearch = "";
+        removingCode = null;
+    }
+
+    // Both search fields: part of the text, upper or lower case.
+    private static bool Contains(string text, string search)
+        => text.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private void StartEdit(ZoneResponse zone)
+    {
+        isEditing = true;
+        editName = zone.Name;
+    }
+
+    private void StartRemove(AccommodationResponse accommodation)
+    {
+        removingCode = accommodation.Code;
+        targetZoneId = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        ApiResponse<ZoneResponse> response = await RunAsync(() => ZoneService.CreateAsync(newZone));
+        if (!response.Succeeded)
+            return;
+
+        isAdding = false;
+        newZone = new SaveZoneRequest();
+    }
+
+    private async Task RenameAsync(ZoneResponse zone)
+    {
+        ApiResponse<ZoneResponse> response = await RunAsync(() => ZoneService.UpdateAsync(zone.Id, new SaveZoneRequest { Name = editName, Category = zone.Category }));
+        if (response.Succeeded)
+            isEditing = false;
+    }
+
+    private async Task DeleteAsync(ZoneResponse zone)
+    {
+        ApiResponse<object?> response = await RunAsync(() => ZoneService.DeleteAsync(zone.Id));
+        confirmDelete = false;
+        if (response.Succeeded)
+            CloseDetails();
+    }
+
+    // Adding an accommodation to this zone, or removing it to another zone, is the same link call.
+    private async Task LinkAsync(Guid? zoneId, string code)
+    {
+        if (zoneId is not Guid id || code == "")
+            return;
+
+        ApiResponse<object?> response = await RunAsync(() => ZoneService.LinkAccommodationAsync(id, code));
+        if (!response.Succeeded)
+            return;
+
+        // The search stays, so the list shows what is left to add.
+        removingCode = null;
+    }
+
+    // Every change: call the API, show its message and reload the zones and accommodations.
+    private async Task<ApiResponse<T>> RunAsync<T>(Func<Task<ApiResponse<T>>> action)
+    {
+        isBusy = true;
+        errorMessage = null;
+        successMessage = null;
+
+        ApiResponse<T> response = await action();
+        successMessage = response.Succeeded ? response.Message : null;
+        errorMessage = response.Succeeded ? null : response.Message ?? FailedMessage;
+
+        await RefreshAsync();
+        isBusy = false;
+        return response;
+    }
+}

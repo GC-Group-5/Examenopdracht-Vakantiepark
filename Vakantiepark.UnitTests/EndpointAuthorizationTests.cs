@@ -136,6 +136,15 @@ namespace Vakantiepark.UnitTests
             Assert.Equal(Roles.Beheerder, attribute?.Roles);
         }
 
+        // US-31: only the beheerder manages zones; a medewerker gets 403.
+        [Fact]
+        public void Zones_OnlyForBeheerder()
+        {
+            AuthorizeAttribute? attribute = typeof(ZoneController).GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.Equal(Roles.Beheerder, attribute?.Roles);
+        }
+
         [Fact]
         public void SwimManagement_OverviewIsForStaffAndCapacityChangesOnlyForBeheerder()
         {
