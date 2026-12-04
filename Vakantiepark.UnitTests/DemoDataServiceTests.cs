@@ -21,6 +21,7 @@ namespace Vakantiepark.UnitTests
         private readonly Mock<IRepository<Season>> _seasonRepository = new Mock<IRepository<Season>>();
         private readonly Mock<IRepository<AccommodationTypePrice>> _priceRepository = new Mock<IRepository<AccommodationTypePrice>>();
         private readonly Mock<IRepository<TouristTaxRate>> _taxRepository = new Mock<IRepository<TouristTaxRate>>();
+        private readonly Mock<IRepository<PetFeeRate>> _petFeeRepository = new Mock<IRepository<PetFeeRate>>();
         private readonly Mock<IRepository<ParkSettings>> _settingsRepository = new Mock<IRepository<ParkSettings>>();
         private readonly Mock<IRepository<MaintenancePeriod>> _maintenanceRepository = new Mock<IRepository<MaintenancePeriod>>();
         private readonly Mock<IUserRepository> _userRepository = new Mock<IUserRepository>();
@@ -63,6 +64,7 @@ namespace Vakantiepark.UnitTests
             _seasonRepository.Setup(x => x.GetAllAsync()).ReturnsAsync(_seasons);
             _priceRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
             _taxRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([new TouristTaxRate() { ValidFrom = new DateOnly(2026, 1, 1), AmountPerPersonPerNight = 2.5m }]);
+            _petFeeRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([new PetFeeRate() { ValidFrom = new DateOnly(2026, 1, 1), AmountPerPetPerNight = 5m }]);
             _settingsRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([_settings]);
             _weekdayRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
             _exceptionRepository.Setup(x => x.GetAllAsync()).ReturnsAsync([]);
@@ -82,7 +84,7 @@ namespace Vakantiepark.UnitTests
             // 07:00 in the park, so no swim block of today has started yet.
             FixedTimeProvider timeProvider = new FixedTimeProvider(new DateTimeOffset(2026, 12, 2, 6, 0, 0, TimeSpan.Zero));
             _sut = new DemoDataService(
-                _unitRepository.Object, _bookingRepository.Object, _seasonRepository.Object, _priceRepository.Object, _taxRepository.Object,
+                _unitRepository.Object, _bookingRepository.Object, _seasonRepository.Object, _priceRepository.Object, _taxRepository.Object, _petFeeRepository.Object,
                 _settingsRepository.Object, _maintenanceRepository.Object, _userRepository.Object, _cleaningRepository.Object,
                 _swimSlotRepository.Object, _swimReservationRepository.Object, _weekdayRepository.Object, _exceptionRepository.Object, _bookingNumberGenerator.Object, timeProvider);
         }
@@ -163,7 +165,7 @@ namespace Vakantiepark.UnitTests
                 Assert.Null(StayLengthRule.GetMessage(_seasons, _settings, booking.ArrivalDate, booking.DepartureDate));
                 Assert.True(DateOnly.FromDateTime(booking.CreatedAt) <= Today && DateOnly.FromDateTime(booking.CreatedAt) <= booking.ArrivalDate);
                 Assert.Equal(DateTimeKind.Utc, booking.CreatedAt.Kind);
-                Assert.Equal(booking.AccommodationPrice + booking.CleaningFee + booking.PetCleaningFee + booking.TouristTax, booking.TotalPrice);
+                Assert.Equal(booking.AccommodationPrice + booking.CleaningFee + booking.PetCleaningFee + booking.PetFee + booking.TouristTax, booking.TotalPrice);
                 Assert.Equal(Math.Round(booking.TotalPrice * _settings.DepositPercentage / 100m, 2, MidpointRounding.AwayFromZero), booking.Deposit);
             });
         }

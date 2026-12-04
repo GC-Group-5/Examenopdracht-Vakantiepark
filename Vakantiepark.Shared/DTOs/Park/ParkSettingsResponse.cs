@@ -5,6 +5,7 @@ namespace Vakantiepark.Shared.DTOs.Park
     {
         public UpdateParkSettingsRequest Rules { get; set; } = new();
         public List<AddTouristTaxRateRequest> TouristTaxRates { get; set; } = [];
+        public List<AddPetFeeRateRequest> PetFeeRates { get; set; } = [];
         public List<SeasonResponse> Seasons { get; set; } = [];
         public List<TypePricesResponse> Types { get; set; } = [];
     }

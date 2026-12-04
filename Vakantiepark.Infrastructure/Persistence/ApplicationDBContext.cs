@@ -20,6 +20,7 @@ namespace Vakantiepark.Infrastructure.Persistence
 
         public DbSet<ParkSettings> ParkSettings => Set<ParkSettings>();
         public DbSet<TouristTaxRate> TouristTaxRates => Set<TouristTaxRate>();
+        public DbSet<PetFeeRate> PetFeeRates => Set<PetFeeRate>();
         public DbSet<Season> Seasons => Set<Season>();
         public DbSet<MaintenancePeriod> MaintenancePeriods => Set<MaintenancePeriod>();
         public DbSet<AccommodationTypePrice> AccommodationTypePrices => Set<AccommodationTypePrice>();
@@ -55,6 +56,7 @@ namespace Vakantiepark.Infrastructure.Persistence
             builder.Entity<BookingChange>(options => options.Configure());
             builder.Entity<ParkSettings>(options => options.Configure());
             builder.Entity<TouristTaxRate>(options => options.Configure());
+            builder.Entity<PetFeeRate>(options => options.Configure());
             builder.Entity<Season>(options => options.Configure());
             builder.Entity<MaintenancePeriod>(options => options.Configure());
             builder.Entity<AccommodationTypePrice>(options => options.Configure());

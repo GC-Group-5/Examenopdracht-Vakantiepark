@@ -35,6 +35,9 @@ namespace Vakantiepark.Domain.Entities
         public decimal AccommodationPrice { get; set; }
         public decimal CleaningFee { get; set; }
         public decimal PetCleaningFee { get; set; }
+
+        // US-69: per pet per night, fixed when booking like the other amounts.
+        public decimal PetFee { get; set; }
         public decimal TouristTax { get; set; }
         public decimal TotalPrice { get; set; }
         public decimal Deposit { get; set; }
