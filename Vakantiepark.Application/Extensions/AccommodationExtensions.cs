@@ -16,6 +16,7 @@ namespace Vakantiepark.Application.Extensions
                 TypeDescription = accommodation.Type.Description,
                 Category = accommodation.Type.Category.ToString(),
                 Zone = accommodation.Zone.Name,
+                ZoneId = accommodation.ZoneId,
                 MaxPersons = accommodation.MaxPersons,
                 Features = accommodation.Features
                     .OrderBy(value => value.Feature.Name)

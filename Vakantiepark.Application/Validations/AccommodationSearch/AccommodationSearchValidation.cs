@@ -19,6 +19,8 @@ namespace Vakantiepark.Application.Validations.AccommodationSearch
                 throw new ArgumentException("De vertrekdatum moet na de aankomstdatum liggen.");
         }
 
+        public const string CategoryMessage = "Kies vakantiewoning of kampeerplaats als soort verblijf.";
+
         // Optional filter on holiday homes or camping pitches; empty means both.
         public static AccommodationCategory? ParseCategory(string? category)
         {
@@ -28,7 +30,7 @@ namespace Vakantiepark.Application.Validations.AccommodationSearch
             if (Enum.TryParse(category, true, out AccommodationCategory parsed) && Enum.IsDefined(parsed))
                 return parsed;
 
-            throw new ArgumentException("Kies vakantiewoning of kampeerplaats als soort verblijf.");
+            throw new ArgumentException(CategoryMessage);
         }
     }
 }

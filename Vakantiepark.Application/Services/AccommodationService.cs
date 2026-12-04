@@ -42,8 +42,8 @@ namespace Vakantiepark.Application.Services
 
         public async Task<AccommodationResponse> GetByCodeAsync(string code)
         {
-            Accommodation accommodation = await AccommodationUnitRepository.GetByCodeWithDetailsAsync(code.Trim().ToUpperInvariant())
-                ?? throw new KeyNotFoundException($"Accommodatie '{code}' bestaat niet.");
+            Accommodation accommodation = await AccommodationUnitRepository.GetByCodeWithDetailsAsync(AccommodationCode.Normalize(code))
+                ?? throw new KeyNotFoundException(AccommodationCode.NotFoundMessage(code));
 
             return accommodation.ToResponse();
         }
@@ -86,17 +86,11 @@ namespace Vakantiepark.Application.Services
 
         public async Task<List<ZoneOptionResponse>> GetZoneOptionsAsync()
         {
-            List<Zone> zones = (await ZoneRepository.GetAllAsync()).ToList();
+            IEnumerable<Zone> zones = await ZoneRepository.GetAllAsync();
 
             return zones
-                .OrderBy(zone => zone.Category)
-                .ThenBy(zone => zone.Name)
-                .Select(zone => new ZoneOptionResponse
-                {
-                    Id = zone.Id,
-                    Name = zone.Name,
-                    Category = zone.Category.ToString(),
-                })
+                .InDisplayOrder()
+                .Select(zone => zone.ToResponse<ZoneOptionResponse>())
                 .ToList();
         }
 
